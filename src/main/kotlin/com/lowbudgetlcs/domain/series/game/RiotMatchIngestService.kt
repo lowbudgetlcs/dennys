@@ -18,7 +18,7 @@ class RiotMatchIngestService(
 ) : IRiotMatchIngestService {
     private val logger: Logger = LoggerFactory.getLogger(this::class.java)
 
-    // shortcut: a game Riot never returns (deleted, or past retention) is retried every run;
+    // shortcut: a match or timeline Riot never returns (deleted, or past retention) is retried every run;
     // add an attempts column if those fill the batch.
     override suspend fun ingestPending() {
         gameRepo.getMissingRiotMatchData(INGEST_BATCH).forEach { game ->
@@ -34,6 +34,10 @@ class RiotMatchIngestService(
 
     private suspend fun ingest(game: Game) {
         val matchId = game.riotMatchId ?: return
+        if (riotMatchDataRepo.hasMatch(game.id)) {
+            riotMatchDataRepo.saveTimeline(game.id, riotMatchGateway.getTimeline(matchId))
+            return
+        }
         val match = riotMatchGateway.getMatch(matchId)
         val timeline =
             try {

@@ -13,4 +13,12 @@ interface IRiotMatchDataRepository {
     ): RiotMatchData?
 
     fun getByGameId(gameId: GameId): RiotMatchData?
+
+    fun hasMatch(gameId: GameId): Boolean
+
+    /** Sets the timeline on a game that already has Riot match data. */
+    fun saveTimeline(
+        gameId: GameId,
+        timeline: JsonObject,
+    )
 }

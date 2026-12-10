@@ -11,6 +11,7 @@ import com.lowbudgetlcs.repositories.game.IGameRepository
 import com.lowbudgetlcs.repositories.riotmatchdata.IRiotMatchDataRepository
 import io.kotest.core.spec.style.StringSpec
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -44,6 +45,8 @@ private class IngestFixture(
     init {
         every { gameRepo.getMissingRiotMatchData(any()) } returns games.toList()
         every { dataRepo.save(any(), any(), any()) } returns null
+        every { dataRepo.hasMatch(any()) } returns false
+        every { dataRepo.saveTimeline(any(), any()) } returns Unit
     }
 }
 
@@ -79,5 +82,17 @@ class RiotMatchIngestTest :
             f.service.ingestPending()
 
             verify { f.dataRepo.save(1.toGameId(), payload("NA1_1"), null) }
+        }
+
+        "a game whose match is stored only fetches and fills its timeline" {
+            val f = IngestFixture(game(1, "NA1_1"))
+            every { f.dataRepo.hasMatch(1.toGameId()) } returns true
+            coEvery { f.gateway.getTimeline("NA1_1".toRiotMatchId()) } returns payload("timeline")
+
+            f.service.ingestPending()
+
+            verify { f.dataRepo.saveTimeline(1.toGameId(), payload("timeline")) }
+            coVerify(exactly = 0) { f.gateway.getMatch("NA1_1".toRiotMatchId()) }
+            verify(exactly = 0) { f.dataRepo.save(any(), any(), any()) }
         }
     })
