@@ -83,8 +83,10 @@ class RiotMatchIngestTest :
             verify { f.dataRepo.save(2.toGameId(), payload("NA1_2"), payload("timeline")) }
         }
 
-        "storing a game emits game.stats_ready, and a skipped game emits nothing" {
-            val f = IngestFixture(game(1, "NA1_1"), game(2, "NA1_2"))
+        "storing a game emits game.stats_ready, and a skipped game or timeline backfill emits nothing" {
+            val f = IngestFixture(game(3, "NA1_3"), game(1, "NA1_1"), game(2, "NA1_2"))
+            every { f.dataRepo.hasMatch(3.toGameId()) } returns true
+            coEvery { f.gateway.getTimeline("NA1_3".toRiotMatchId()) } returns payload("timeline")
             coEvery { f.gateway.getMatch("NA1_1".toRiotMatchId()) } throws NoSuchElementException("404")
             coEvery { f.gateway.getMatch("NA1_2".toRiotMatchId()) } returns payload("NA1_2")
             coEvery { f.gateway.getTimeline("NA1_2".toRiotMatchId()) } returns payload("timeline")
