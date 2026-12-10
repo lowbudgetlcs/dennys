@@ -11,11 +11,11 @@ class StatsService(
     private val statsRepo: IStatsRepository,
 ) : IStatsService {
     override fun getMatch(gameId: GameId): JsonObject =
-        riotMatchDataRepo.getByGameId(gameId)?.match
+        riotMatchDataRepo.getMatch(gameId)
             ?: throw NoSuchElementException("Game '${gameId.value}' has no Riot match data.")
 
     override fun getTimeline(gameId: GameId): JsonObject =
-        riotMatchDataRepo.getByGameId(gameId)?.timeline
+        riotMatchDataRepo.getTimeline(gameId)
             ?: throw NoSuchElementException("Game '${gameId.value}' has no Riot timeline.")
 
     override fun getGameStats(gameId: GameId): GameStats {
