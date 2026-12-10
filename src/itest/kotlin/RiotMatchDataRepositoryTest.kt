@@ -117,6 +117,21 @@ class RiotMatchDataRepositoryTest :
             repo.getByGameId(game.id)?.timeline.shouldBeNull()
         }
 
+        test("saving a timeline fills it and keeps the match") {
+            repo.save(game.id, MATCH, null)
+
+            repo.saveTimeline(game.id, TIMELINE)
+
+            val stored = repo.getByGameId(game.id).shouldNotBeNull()
+            stored.match shouldBe MATCH
+            stored.timeline shouldBe TIMELINE
+        }
+
+        test("hasMatch is true only for a game with stored Riot match data") {
+            repo.hasMatch(game.id) shouldBe true
+            repo.hasMatch(Int.MAX_VALUE.toGameId()) shouldBe false
+        }
+
         test("a game without Riot match data returns null") {
             repo.getByGameId(Int.MAX_VALUE.toGameId()).shouldBeNull()
         }

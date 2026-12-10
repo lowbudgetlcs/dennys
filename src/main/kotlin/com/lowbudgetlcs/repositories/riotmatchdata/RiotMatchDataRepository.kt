@@ -40,6 +40,21 @@ class RiotMatchDataRepository(
     override fun getByGameId(gameId: GameId): RiotMatchData? =
         dsl.fetchOne(RIOT_MATCH_DATA, RIOT_MATCH_DATA.GAME_ID.eq(gameId.value))?.let(::recordToRiotMatchData)
 
+    override fun hasMatch(gameId: GameId): Boolean =
+        dsl.fetchExists(RIOT_MATCH_DATA, RIOT_MATCH_DATA.GAME_ID.eq(gameId.value))
+
+    override fun saveTimeline(
+        gameId: GameId,
+        timeline: JsonObject,
+    ) {
+        dsl
+            .update(RIOT_MATCH_DATA)
+            .set(RIOT_MATCH_DATA.TIMELINE, JSONB.valueOf(timeline.toString()))
+            .set(RIOT_MATCH_DATA.FETCHED_AT, currentInstant())
+            .where(RIOT_MATCH_DATA.GAME_ID.eq(gameId.value))
+            .execute()
+    }
+
     private fun recordToRiotMatchData(record: RiotMatchDataRecord): RiotMatchData? {
         val gameId = record.gameId?.toGameId() ?: return null
         val match = record.match?.toJsonObject() ?: return null
