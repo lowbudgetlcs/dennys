@@ -102,9 +102,8 @@ class RiotMatchDataRepositoryTest :
         test("round-trips the match and timeline unchanged, including fields Denny's has no model for") {
             repo.save(game.id, MATCH, TIMELINE).shouldNotBeNull()
 
-            val stored = repo.getByGameId(game.id).shouldNotBeNull()
-            stored.match shouldBe MATCH
-            stored.timeline shouldBe TIMELINE
+            repo.getMatch(game.id) shouldBe MATCH
+            repo.getTimeline(game.id) shouldBe TIMELINE
         }
 
         test("saving again replaces the stored payloads") {
@@ -114,7 +113,7 @@ class RiotMatchDataRepositoryTest :
 
             replaced.match shouldBe TIMELINE
             replaced.timeline.shouldBeNull()
-            repo.getByGameId(game.id)?.timeline.shouldBeNull()
+            repo.getTimeline(game.id).shouldBeNull()
         }
 
         test("saving a timeline fills it and keeps the match") {
@@ -122,9 +121,8 @@ class RiotMatchDataRepositoryTest :
 
             repo.saveTimeline(game.id, TIMELINE)
 
-            val stored = repo.getByGameId(game.id).shouldNotBeNull()
-            stored.match shouldBe MATCH
-            stored.timeline shouldBe TIMELINE
+            repo.getMatch(game.id) shouldBe MATCH
+            repo.getTimeline(game.id) shouldBe TIMELINE
         }
 
         test("hasMatch is true only for a game with stored Riot match data") {
@@ -133,6 +131,7 @@ class RiotMatchDataRepositoryTest :
         }
 
         test("a game without Riot match data returns null") {
-            repo.getByGameId(Int.MAX_VALUE.toGameId()).shouldBeNull()
+            repo.getMatch(Int.MAX_VALUE.toGameId()).shouldBeNull()
+            repo.getTimeline(Int.MAX_VALUE.toGameId()).shouldBeNull()
         }
     })

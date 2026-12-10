@@ -12,7 +12,9 @@ interface IRiotMatchDataRepository {
         timeline: JsonObject?,
     ): RiotMatchData?
 
-    fun getByGameId(gameId: GameId): RiotMatchData?
+    fun getMatch(gameId: GameId): JsonObject?
+
+    fun getTimeline(gameId: GameId): JsonObject?
 
     fun hasMatch(gameId: GameId): Boolean
 
