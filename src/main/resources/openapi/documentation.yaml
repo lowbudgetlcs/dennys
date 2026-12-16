@@ -23,6 +23,22 @@ tags:
     description: Manage Event
   - name: Series (v1)
     description: Create games inside of a series
+  - name: Games (v1)
+    description: |
+      Riot match data and stats for a played game. `/match` and `/timeline` are Riot's
+      payload as stored, so their shape follows Riot. `/stats` is backed by the `_v1` views,
+      under the same field contract as Stats (v1).
+  - name: Stats (v1)
+    description: |
+      Stats across games: per-game rows, totals and leaderboards, and team records.
+
+      **Shared filters:** `eventGroupId`, `eventId`, `stage`, `teamId`, `playerId`,
+      `championId` and `minDurationSeconds`. They're all optional and combine, no filter
+      means all time, and each endpoint lists the ones it takes.
+
+      **Field contract:** fields backed by the `_v1` views are only ever added, so clients
+      must ignore fields they don't know. Renaming or removing one ships as a new view
+      version and a new endpoint version, never as a change to these.
   - name: Teams (v1)
     description: Manage teams
   - name: Players (v1)
@@ -1161,6 +1177,538 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /api/v1/games/{gameId}/match:
+    get:
+      summary: Get a game's Riot match data
+      description: |
+        Riot's match-v5 payload for the game, as stored. Riot never changes a
+        finished match, so the response is sent with
+        `Cache-Control: private, max-age=31536000, immutable`.
+
+        Use it for data the parsed stats don't cover yet (items, runes, objective
+        timing) and for debugging ingest. For a box score, use `/games/{gameId}/stats`.
+      operationId: getGameMatch
+      tags:
+        - Games (v1)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Riot's match-v5 `MatchDto`
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "404":
+          description: Game not found, or its match data hasn't been ingested yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/games/{gameId}/timeline:
+    get:
+      summary: Get a game's Riot timeline
+      description: |
+        Riot's match-v5 timeline for the game, as stored. Sent with
+        `Cache-Control: private, max-age=31536000, immutable`.
+
+        Use it for anything minute by minute, such as gold graphs and kill maps. It
+        can be missing for a game whose match data was stored without one (404).
+      operationId: getGameTimeline
+      tags:
+        - Games (v1)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Riot's match-v5 `TimelineDto`
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "404":
+          description: Game not found, or its timeline hasn't been ingested yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/games/{gameId}/stats:
+    get:
+      summary: Get a game's box score
+      description: |
+        One row per player and one per side, from the `player_game_stats_v1`
+        and `team_game_stats_v1` views. `teamId` and `playerId` can fill in
+        later (a result recorded, a Riot account linked), so the response is
+        sent with `Cache-Control: private, max-age=300`.
+
+        Use it for a match page or a post-game summary. For one game, prefer it over
+        filtering `/stats/player-games` or `/stats/team-games`.
+      operationId: getGameStats
+      tags:
+        - Games (v1)
+      parameters:
+        - name: gameId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The game's player and team rows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GameStatsDto"
+        "404":
+          description: Game not found, or its match data hasn't been ingested yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/stream:
+    get:
+      summary: Live update stream
+      description: |
+        Server-sent events that say what changed, so clients refetch through the
+        normal GETs instead of polling. Events carry ids only.
+
+        | Event | Data | Sent when |
+        |---|---|---|
+        | `series.updated` | `{"seriesId": 1, "eventId": 2, "status": "IN_PROGRESS"}` | a game is recorded (report, Riot refresh or poll), a series is patched, or a code is issued |
+        | `game.stats_ready` | `{"gameId": 3, "seriesId": 1}` | a game's Riot match data is stored |
+
+        A `: heartbeat` comment line is sent every 25 s so proxies keep the
+        connection open. `EventSource` ignores comments.
+        Duplicate events are possible and harmless, and nothing is replayed. Clients:
+
+        1. Open the stream, then fetch the current state.
+        2. On `series.updated`, refetch that series. On `game.stats_ready`, refetch
+           `/games/{gameId}/stats` and any leaderboards on screen.
+        3. After a reconnect, refetch, since events sent while disconnected are lost.
+      operationId: getStream
+      tags:
+        - Series (v1)
+      responses:
+        "200":
+          description: An open `text/event-stream`
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "401":
+          description: Not signed in
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/stats/player-games:
+    get:
+      summary: List player rows across games
+      description: |
+        One row per player per game from `player_game_stats_v1`, newest game
+        first. Every filter is optional and they combine.
+
+        Use it for match history, a champion's game log, head-to-head scouting and
+        exports. Unlike `/stats/players`, it returns Riot accounts not linked to a
+        player, by `puuid` and Riot ID. For totals, use the aggregate endpoints.
+      operationId: getPlayerGames
+      tags:
+        - Stats (v1)
+      parameters:
+        - $ref: "#/components/parameters/StatsEventGroupId"
+        - $ref: "#/components/parameters/StatsEventId"
+        - $ref: "#/components/parameters/StatsStage"
+        - $ref: "#/components/parameters/StatsTeamId"
+        - in: query
+          name: playerId
+          schema:
+            type: integer
+          description: Only this player's rows.
+        - in: query
+          name: championId
+          schema:
+            type: integer
+          description: Only rows on this champion.
+        - $ref: "#/components/parameters/StatsMinDurationSeconds"
+        - $ref: "#/components/parameters/StatsLimit"
+        - $ref: "#/components/parameters/StatsOffset"
+      responses:
+        "200":
+          description: Matching player rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlayerGameStatsDto"
+        "400":
+          description: A filter has the wrong type, such as an unknown `stage`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`limit` is outside 1–1000 or `offset` is negative"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/stats/team-games:
+    get:
+      summary: List team rows across games
+      description: |
+        One row per side per game from `team_game_stats_v1`, newest game
+        first. Every filter is optional and they combine.
+
+        Use it for a team's game log and head-to-head scouting. For totals, use
+        `/stats/teams`. For a team's record, use `/stats/records`.
+      operationId: getTeamGames
+      tags:
+        - Stats (v1)
+      parameters:
+        - $ref: "#/components/parameters/StatsEventGroupId"
+        - $ref: "#/components/parameters/StatsEventId"
+        - $ref: "#/components/parameters/StatsStage"
+        - $ref: "#/components/parameters/StatsTeamId"
+        - in: query
+          name: playerId
+          schema:
+            type: integer
+          description: Only the rows of the side this player played on, in games they played.
+        - $ref: "#/components/parameters/StatsMinDurationSeconds"
+        - $ref: "#/components/parameters/StatsLimit"
+        - $ref: "#/components/parameters/StatsOffset"
+      responses:
+        "200":
+          description: Matching team rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamGameStatsDto"
+        "400":
+          description: A filter has the wrong type, such as an unknown `stage`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`limit` is outside 1–1000 or `offset` is negative"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/stats/players:
+    get:
+      summary: Player totals, averages and series records
+      description: |
+        Totals and per-game averages for each registered player, grouped on read over
+        `player_game_stats_v1`. No filter means all time; `sort` plus `limit` makes a leaderboard.
+        
+        The series record counts a series as played when the player appears in one of its games,
+        and as won or lost from the series result for the team they played for. Series that
+        aren't `COMPLETE` count as played only, a double loss is lost for both teams, and a
+        forfeit with no games counts for no player. `teamId` splits a record by team.
+
+        Use it for leaderboards, season cards and awards. Pair a per-game sort with
+        `minGames`, or small samples rank first. Riot accounts not linked to a player
+        are left out, so look for them in `/stats/player-games`.
+      operationId: getPlayerAggregates
+      tags:
+        - Stats (v1)
+      parameters:
+        - $ref: "#/components/parameters/StatsEventGroupId"
+        - $ref: "#/components/parameters/StatsEventId"
+        - $ref: "#/components/parameters/StatsStage"
+        - $ref: "#/components/parameters/StatsTeamId"
+        - in: query
+          name: playerId
+          schema:
+            type: integer
+        - in: query
+          name: championId
+          schema:
+            type: integer
+        - $ref: "#/components/parameters/StatsMinDurationSeconds"
+        - in: query
+          name: sort
+          schema:
+            type: string
+            default: "games:desc"
+          description: |
+            `<stat>` or `<stat>:asc|desc` (desc when omitted). Ties break on id. One of:
+            `games`, `wins`, `seriesPlayed`, `seriesWon`, `seriesLost`, `kills`, `killsPerGame`, `deaths`, `deathsPerGame`, `assists`, `assistsPerGame`, `cs`, `csPerGame`, `goldEarned`, `goldEarnedPerGame`, `damageToChampions`, `damageToChampionsPerGame`, `damageTaken`, `damageTakenPerGame`, `visionScore`, `visionScorePerGame`, `wardsPlaced`, `wardsPlacedPerGame`, `wardsKilled`, `wardsKilledPerGame`, `controlWardsBought`, `controlWardsBoughtPerGame`, `voidGrubs`, `voidGrubsPerGame`, `gameDurationSeconds`, `gameDurationSecondsPerGame`.
+        - in: query
+          name: minGames
+          schema:
+            type: integer
+          description: Leave out players with fewer games, before sorting and paging.
+        - $ref: "#/components/parameters/StatsLimit"
+        - $ref: "#/components/parameters/StatsOffset"
+      responses:
+        "200":
+          description: One row per group, sorted
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PlayerAggregateDto"
+        "400":
+          description: An unknown or malformed `sort`, or a filter with the wrong type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`limit` is outside 1–1000 or `offset` is negative"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/stats/teams:
+    get:
+      summary: Team totals and averages
+      description: |
+        Totals and per-game averages for each team, grouped on read over `team_game_stats_v1`.
+        `playerId` keeps the games that player played, on their side. Until #259 merges duplicate
+        team rows, a team spanning events is listed once per event.
+
+        Use it for team leaderboards (first objectives, game length). `wins` counts
+        only games with Riot match data, so use `/stats/records` for a team's record.
+        Pair a per-game sort with `minGames`.
+      operationId: getTeamAggregates
+      tags:
+        - Stats (v1)
+      parameters:
+        - $ref: "#/components/parameters/StatsEventGroupId"
+        - $ref: "#/components/parameters/StatsEventId"
+        - $ref: "#/components/parameters/StatsStage"
+        - $ref: "#/components/parameters/StatsTeamId"
+        - in: query
+          name: playerId
+          schema:
+            type: integer
+        - $ref: "#/components/parameters/StatsMinDurationSeconds"
+        - in: query
+          name: sort
+          schema:
+            type: string
+            default: "games:desc"
+          description: |
+            `<stat>` or `<stat>:asc|desc` (desc when omitted). Ties break on id. One of:
+            `games`, `wins`, `firstBloods`, `firstBloodsPerGame`, `firstTowers`, `firstTowersPerGame`, `firstDragons`, `firstDragonsPerGame`, `firstBarons`, `firstBaronsPerGame`, `kills`, `killsPerGame`, `towerKills`, `towerKillsPerGame`, `inhibitorKills`, `inhibitorKillsPerGame`, `dragonKills`, `dragonKillsPerGame`, `baronKills`, `baronKillsPerGame`, `riftHeraldKills`, `riftHeraldKillsPerGame`, `hordeKills`, `hordeKillsPerGame`, `gameDurationSeconds`, `gameDurationSecondsPerGame`.
+        - in: query
+          name: minGames
+          schema:
+            type: integer
+          description: Leave out teams with fewer games, before sorting and paging.
+        - $ref: "#/components/parameters/StatsLimit"
+        - $ref: "#/components/parameters/StatsOffset"
+      responses:
+        "200":
+          description: One row per group, sorted
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamAggregateDto"
+        "400":
+          description: An unknown or malformed `sort`, or a filter with the wrong type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`limit` is outside 1–1000 or `offset` is negative"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/stats/records:
+    get:
+      summary: Team series and game records
+      description: |
+        Series W-L and game W-L per team from recorded results, so forfeits and games without
+        Riot match data count. Only `COMPLETE` series count toward series W-L, and a double loss
+        is a loss for both teams. Counts add up across stages and events. Sorted by series won,
+        then games won. Until #259 merges duplicate team rows, a team spanning events is listed
+        once per event.
+
+        Use it for standings, seeding and a team's record. It's the only stats
+        endpoint that counts forfeits, double losses and games without Riot match data.
+      operationId: getTeamRecords
+      tags:
+        - Stats (v1)
+      parameters:
+        - $ref: "#/components/parameters/StatsEventGroupId"
+        - $ref: "#/components/parameters/StatsEventId"
+        - $ref: "#/components/parameters/StatsStage"
+        - $ref: "#/components/parameters/StatsTeamId"
+        - $ref: "#/components/parameters/StatsLimit"
+        - $ref: "#/components/parameters/StatsOffset"
+      responses:
+        "200":
+          description: One row per team in a matching series
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TeamRecordDto"
+        "400":
+          description: A filter with the wrong type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`limit` is outside 1–1000 or `offset` is negative"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /api/v1/stats/champions:
+    get:
+      summary: Champion picks, wins, bans and averages
+      description: |
+        Picks, wins and per-pick averages from player rows, and bans from team rows, per
+        champion. A champion that was only banned has 0 picks and no name. `teamId` and
+        `playerId` count that side's bans.
+
+        Use it for pick/ban tables and champion win rates. Pair a per-pick sort with
+        `minPicks`, and `minPicks=1` leaves out champions that were only banned.
+      operationId: getChampionAggregates
+      tags:
+        - Stats (v1)
+      parameters:
+        - $ref: "#/components/parameters/StatsEventGroupId"
+        - $ref: "#/components/parameters/StatsEventId"
+        - $ref: "#/components/parameters/StatsStage"
+        - $ref: "#/components/parameters/StatsTeamId"
+        - in: query
+          name: playerId
+          schema:
+            type: integer
+        - in: query
+          name: championId
+          schema:
+            type: integer
+        - $ref: "#/components/parameters/StatsMinDurationSeconds"
+        - in: query
+          name: sort
+          schema:
+            type: string
+            default: "picks:desc"
+          description: |
+            `<stat>` or `<stat>:asc|desc` (desc when omitted). Ties break on id. One of:
+            `picks`, `wins`, `bans`, `kills`, `killsPerGame`, `deaths`, `deathsPerGame`, `assists`, `assistsPerGame`, `cs`, `csPerGame`, `goldEarned`, `goldEarnedPerGame`, `damageToChampions`, `damageToChampionsPerGame`, `damageTaken`, `damageTakenPerGame`, `visionScore`, `visionScorePerGame`, `wardsPlaced`, `wardsPlacedPerGame`, `wardsKilled`, `wardsKilledPerGame`, `controlWardsBought`, `controlWardsBoughtPerGame`, `voidGrubs`, `voidGrubsPerGame`, `gameDurationSeconds`, `gameDurationSecondsPerGame`.
+        - in: query
+          name: minPicks
+          schema:
+            type: integer
+          description: Leave out champions with fewer picks, before sorting and paging. `1` drops banned-only champions.
+        - $ref: "#/components/parameters/StatsLimit"
+        - $ref: "#/components/parameters/StatsOffset"
+      responses:
+        "200":
+          description: One row per group, sorted
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChampionAggregateDto"
+        "400":
+          description: An unknown or malformed `sort`, or a filter with the wrong type
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: "`limit` is outside 1–1000 or `offset` is negative"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /api/v1/team:
     get:
       summary: Get all teams
@@ -1674,6 +2222,54 @@ paths:
           description: Unexpected error
 
 components:
+  parameters:
+    StatsEventGroupId:
+      in: query
+      name: eventGroupId
+      schema:
+        type: integer
+      description: Only games in this event group (season).
+    StatsEventId:
+      in: query
+      name: eventId
+      schema:
+        type: integer
+      description: Only games in this event.
+    StatsStage:
+      in: query
+      name: stage
+      schema:
+        $ref: "#/components/schemas/EventStage"
+      description: Only games of series in this stage.
+    StatsTeamId:
+      in: query
+      name: teamId
+      schema:
+        type: integer
+      description: Only rows for this team.
+    StatsMinDurationSeconds:
+      in: query
+      name: minDurationSeconds
+      schema:
+        type: integer
+      description: Only games at least this long, in seconds. Use it to leave out remakes.
+    StatsLimit:
+      in: query
+      name: limit
+      description: Rows per page.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 100
+    StatsOffset:
+      in: query
+      name: offset
+      description: Rows to skip, for paging. Results have a stable order, so pages don't overlap.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
   responses:
     Unauthorized:
       description: |
@@ -1848,6 +2444,611 @@ components:
         losingTeamId:
           type: integer
           example: 12
+
+    GameStatsDto:
+      type: object
+      required:
+        - players
+        - teams
+      properties:
+        players:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlayerGameStatsDto"
+        teams:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamGameStatsDto"
+
+    PlayerGameStatsDto:
+      type: object
+      description: |
+        One participant in one game. Numbers Riot leaves out of the payload
+        read as 0.
+      required:
+        - gameId
+        - seriesId
+        - eventId
+        - stage
+        - gameDurationSeconds
+        - championId
+        - win
+        - kills
+        - deaths
+        - assists
+        - cs
+        - goldEarned
+        - champLevel
+        - damageToChampions
+        - damageTaken
+        - visionScore
+        - wardsPlaced
+        - wardsKilled
+        - controlWardsBought
+        - voidGrubs
+      properties:
+        gameId:
+          type: integer
+          example: 88
+        seriesId:
+          type: integer
+          example: 42
+        eventId:
+          type: integer
+          example: 12
+        eventGroupId:
+          type: integer
+          nullable: true
+          example: 16
+        stage:
+          $ref: "#/components/schemas/EventStage"
+        teamId:
+          type: integer
+          nullable: true
+          description: From the game result, or the code's side when there is none.
+          example: 7
+        playerId:
+          type: integer
+          nullable: true
+          description: Null when the PUUID isn't linked to a player.
+          example: 31
+        gameDurationSeconds:
+          type: integer
+          example: 1834
+        puuid:
+          type: string
+          nullable: true
+        riotIdGameName:
+          type: string
+          nullable: true
+          example: Faker
+        riotIdTagline:
+          type: string
+          nullable: true
+          example: KR1
+        championId:
+          type: integer
+          example: 103
+        championName:
+          type: string
+          nullable: true
+          example: Ahri
+        position:
+          type: string
+          nullable: true
+          example: MIDDLE
+        win:
+          type: boolean
+        kills:
+          type: integer
+        deaths:
+          type: integer
+        assists:
+          type: integer
+        cs:
+          type: integer
+          description: Lane and jungle minions.
+        goldEarned:
+          type: integer
+        champLevel:
+          type: integer
+        damageToChampions:
+          type: integer
+        damageTaken:
+          type: integer
+        visionScore:
+          type: integer
+        wardsPlaced:
+          type: integer
+        wardsKilled:
+          type: integer
+        controlWardsBought:
+          type: integer
+        voidGrubs:
+          type: integer
+
+    TeamGameStatsDto:
+      type: object
+      description: |
+        One side in one game. Objectives Riot leaves out of the payload read
+        as 0 or false.
+      required:
+        - gameId
+        - seriesId
+        - eventId
+        - stage
+        - gameDurationSeconds
+        - win
+        - firstBlood
+        - firstTower
+        - firstDragon
+        - firstBaron
+        - kills
+        - towerKills
+        - inhibitorKills
+        - dragonKills
+        - baronKills
+        - riftHeraldKills
+        - hordeKills
+        - bans
+      properties:
+        gameId:
+          type: integer
+          example: 88
+        seriesId:
+          type: integer
+          example: 42
+        eventId:
+          type: integer
+          example: 12
+        eventGroupId:
+          type: integer
+          nullable: true
+          example: 16
+        stage:
+          $ref: "#/components/schemas/EventStage"
+        teamId:
+          type: integer
+          nullable: true
+          description: From the game result, or the code's side when there is none.
+          example: 7
+        side:
+          type: string
+          nullable: true
+          enum:
+            - BLUE
+            - RED
+        gameDurationSeconds:
+          type: integer
+          example: 1834
+        win:
+          type: boolean
+        firstBlood:
+          type: boolean
+        firstTower:
+          type: boolean
+        firstDragon:
+          type: boolean
+        firstBaron:
+          type: boolean
+        kills:
+          type: integer
+        towerKills:
+          type: integer
+        inhibitorKills:
+          type: integer
+        dragonKills:
+          type: integer
+        baronKills:
+          type: integer
+        riftHeraldKills:
+          type: integer
+        hordeKills:
+          type: integer
+        bans:
+          type: array
+          description: Banned champion ids in pick order.
+          items:
+            type: integer
+          example:
+            - 55
+            - 84
+
+    PlayerAggregateDto:
+      type: object
+      description: |
+        One registered player's totals; each `<stat>PerGame` is the total over `games`.
+      required:
+        - playerId
+        - games
+        - wins
+        - seriesPlayed
+        - seriesWon
+        - seriesLost
+        - kills
+        - killsPerGame
+        - deaths
+        - deathsPerGame
+        - assists
+        - assistsPerGame
+        - cs
+        - csPerGame
+        - goldEarned
+        - goldEarnedPerGame
+        - damageToChampions
+        - damageToChampionsPerGame
+        - damageTaken
+        - damageTakenPerGame
+        - visionScore
+        - visionScorePerGame
+        - wardsPlaced
+        - wardsPlacedPerGame
+        - wardsKilled
+        - wardsKilledPerGame
+        - controlWardsBought
+        - controlWardsBoughtPerGame
+        - voidGrubs
+        - voidGrubsPerGame
+        - gameDurationSeconds
+        - gameDurationSecondsPerGame
+      properties:
+        playerId:
+          type: integer
+        playerName:
+          type: string
+          nullable: true
+        games:
+          type: integer
+        wins:
+          type: integer
+        seriesPlayed:
+          type: integer
+        seriesWon:
+          type: integer
+        seriesLost:
+          type: integer
+        kills:
+          type: integer
+          format: int64
+        killsPerGame:
+          type: number
+          format: double
+        deaths:
+          type: integer
+          format: int64
+        deathsPerGame:
+          type: number
+          format: double
+        assists:
+          type: integer
+          format: int64
+        assistsPerGame:
+          type: number
+          format: double
+        cs:
+          type: integer
+          format: int64
+        csPerGame:
+          type: number
+          format: double
+        goldEarned:
+          type: integer
+          format: int64
+        goldEarnedPerGame:
+          type: number
+          format: double
+        damageToChampions:
+          type: integer
+          format: int64
+        damageToChampionsPerGame:
+          type: number
+          format: double
+        damageTaken:
+          type: integer
+          format: int64
+        damageTakenPerGame:
+          type: number
+          format: double
+        visionScore:
+          type: integer
+          format: int64
+        visionScorePerGame:
+          type: number
+          format: double
+        wardsPlaced:
+          type: integer
+          format: int64
+        wardsPlacedPerGame:
+          type: number
+          format: double
+        wardsKilled:
+          type: integer
+          format: int64
+        wardsKilledPerGame:
+          type: number
+          format: double
+        controlWardsBought:
+          type: integer
+          format: int64
+        controlWardsBoughtPerGame:
+          type: number
+          format: double
+        voidGrubs:
+          type: integer
+          format: int64
+        voidGrubsPerGame:
+          type: number
+          format: double
+        gameDurationSeconds:
+          type: integer
+          format: int64
+        gameDurationSecondsPerGame:
+          type: number
+          format: double
+
+    TeamRecordDto:
+      type: object
+      required:
+        - teamId
+        - seriesWon
+        - seriesLost
+        - gamesWon
+        - gamesLost
+      properties:
+        teamId:
+          type: integer
+        teamName:
+          type: string
+          nullable: true
+        seriesWon:
+          type: integer
+        seriesLost:
+          type: integer
+        gamesWon:
+          type: integer
+        gamesLost:
+          type: integer
+
+    TeamAggregateDto:
+      type: object
+      description: |
+        One team's totals; each `<stat>PerGame` is the total over `games`.
+      required:
+        - teamId
+        - games
+        - wins
+        - firstBloods
+        - firstBloodsPerGame
+        - firstTowers
+        - firstTowersPerGame
+        - firstDragons
+        - firstDragonsPerGame
+        - firstBarons
+        - firstBaronsPerGame
+        - kills
+        - killsPerGame
+        - towerKills
+        - towerKillsPerGame
+        - inhibitorKills
+        - inhibitorKillsPerGame
+        - dragonKills
+        - dragonKillsPerGame
+        - baronKills
+        - baronKillsPerGame
+        - riftHeraldKills
+        - riftHeraldKillsPerGame
+        - hordeKills
+        - hordeKillsPerGame
+        - gameDurationSeconds
+        - gameDurationSecondsPerGame
+      properties:
+        teamId:
+          type: integer
+        teamName:
+          type: string
+          nullable: true
+        games:
+          type: integer
+        wins:
+          type: integer
+        firstBloods:
+          type: integer
+          format: int64
+        firstBloodsPerGame:
+          type: number
+          format: double
+        firstTowers:
+          type: integer
+          format: int64
+        firstTowersPerGame:
+          type: number
+          format: double
+        firstDragons:
+          type: integer
+          format: int64
+        firstDragonsPerGame:
+          type: number
+          format: double
+        firstBarons:
+          type: integer
+          format: int64
+        firstBaronsPerGame:
+          type: number
+          format: double
+        kills:
+          type: integer
+          format: int64
+        killsPerGame:
+          type: number
+          format: double
+        towerKills:
+          type: integer
+          format: int64
+        towerKillsPerGame:
+          type: number
+          format: double
+        inhibitorKills:
+          type: integer
+          format: int64
+        inhibitorKillsPerGame:
+          type: number
+          format: double
+        dragonKills:
+          type: integer
+          format: int64
+        dragonKillsPerGame:
+          type: number
+          format: double
+        baronKills:
+          type: integer
+          format: int64
+        baronKillsPerGame:
+          type: number
+          format: double
+        riftHeraldKills:
+          type: integer
+          format: int64
+        riftHeraldKillsPerGame:
+          type: number
+          format: double
+        hordeKills:
+          type: integer
+          format: int64
+        hordeKillsPerGame:
+          type: number
+          format: double
+        gameDurationSeconds:
+          type: integer
+          format: int64
+        gameDurationSecondsPerGame:
+          type: number
+          format: double
+
+    ChampionAggregateDto:
+      type: object
+      description: |
+        One champion's totals; each `<stat>PerGame` is the total over `picks`, and 0 with no picks.
+      required:
+        - championId
+        - picks
+        - wins
+        - bans
+        - kills
+        - killsPerGame
+        - deaths
+        - deathsPerGame
+        - assists
+        - assistsPerGame
+        - cs
+        - csPerGame
+        - goldEarned
+        - goldEarnedPerGame
+        - damageToChampions
+        - damageToChampionsPerGame
+        - damageTaken
+        - damageTakenPerGame
+        - visionScore
+        - visionScorePerGame
+        - wardsPlaced
+        - wardsPlacedPerGame
+        - wardsKilled
+        - wardsKilledPerGame
+        - controlWardsBought
+        - controlWardsBoughtPerGame
+        - voidGrubs
+        - voidGrubsPerGame
+        - gameDurationSeconds
+        - gameDurationSecondsPerGame
+      properties:
+        championId:
+          type: integer
+        championName:
+          type: string
+          nullable: true
+        picks:
+          type: integer
+        wins:
+          type: integer
+        bans:
+          type: integer
+        kills:
+          type: integer
+          format: int64
+        killsPerGame:
+          type: number
+          format: double
+        deaths:
+          type: integer
+          format: int64
+        deathsPerGame:
+          type: number
+          format: double
+        assists:
+          type: integer
+          format: int64
+        assistsPerGame:
+          type: number
+          format: double
+        cs:
+          type: integer
+          format: int64
+        csPerGame:
+          type: number
+          format: double
+        goldEarned:
+          type: integer
+          format: int64
+        goldEarnedPerGame:
+          type: number
+          format: double
+        damageToChampions:
+          type: integer
+          format: int64
+        damageToChampionsPerGame:
+          type: number
+          format: double
+        damageTaken:
+          type: integer
+          format: int64
+        damageTakenPerGame:
+          type: number
+          format: double
+        visionScore:
+          type: integer
+          format: int64
+        visionScorePerGame:
+          type: number
+          format: double
+        wardsPlaced:
+          type: integer
+          format: int64
+        wardsPlacedPerGame:
+          type: number
+          format: double
+        wardsKilled:
+          type: integer
+          format: int64
+        wardsKilledPerGame:
+          type: number
+          format: double
+        controlWardsBought:
+          type: integer
+          format: int64
+        controlWardsBoughtPerGame:
+          type: number
+          format: double
+        voidGrubs:
+          type: integer
+          format: int64
+        voidGrubsPerGame:
+          type: number
+          format: double
+        gameDurationSeconds:
+          type: integer
+          format: int64
+        gameDurationSecondsPerGame:
+          type: number
+          format: double
 
     CreateGameDto:
       type: object

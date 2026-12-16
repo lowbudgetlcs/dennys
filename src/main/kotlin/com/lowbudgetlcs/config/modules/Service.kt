@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.config.modules
 
+import com.lowbudgetlcs.domain.LiveEvents
 import com.lowbudgetlcs.domain.account.AccountService
 import com.lowbudgetlcs.domain.account.IAccountService
 import com.lowbudgetlcs.domain.auth.AuthService
@@ -12,6 +13,10 @@ import com.lowbudgetlcs.domain.player.IPlayerService
 import com.lowbudgetlcs.domain.player.PlayerService
 import com.lowbudgetlcs.domain.series.ISeriesService
 import com.lowbudgetlcs.domain.series.SeriesService
+import com.lowbudgetlcs.domain.series.game.IRiotMatchIngestService
+import com.lowbudgetlcs.domain.series.game.RiotMatchIngestService
+import com.lowbudgetlcs.domain.stats.IStatsService
+import com.lowbudgetlcs.domain.stats.StatsService
 import com.lowbudgetlcs.domain.team.ITeamService
 import com.lowbudgetlcs.domain.team.TeamService
 import com.lowbudgetlcs.domain.user.IUserService
@@ -25,7 +30,10 @@ val serviceModule =
         single<IEventService> { EventService(get(), get(), get(), get()) }
         single<IEventGroupService> { EventGroupService(get(), get()) }
         single<IPlayerService> { PlayerService(get(), get(), get()) }
-        single<ISeriesService> { SeriesService(get(), get(), get(), get(), get(), get()) }
+        single { LiveEvents() }
+        single<ISeriesService> { SeriesService(get(), get(), get(), get(), get(), get(), liveEvents = get()) }
+        single<IRiotMatchIngestService> { RiotMatchIngestService(get(), get(), get(), get()) }
+        single<IStatsService> { StatsService(get(), get(), get()) }
         single<IAccountService> { AccountService(get(), get(), get()) }
         single<IAuthService> {
             AuthService(
