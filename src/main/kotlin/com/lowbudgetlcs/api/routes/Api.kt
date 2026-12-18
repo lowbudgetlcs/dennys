@@ -2,6 +2,7 @@ package com.lowbudgetlcs.api.routes
 
 import com.lowbudgetlcs.api.appBulkhead
 import com.lowbudgetlcs.api.callerRateLimit
+import com.lowbudgetlcs.api.recheckCredential
 import com.lowbudgetlcs.api.routes.v1.account.accountRoutesV1
 import com.lowbudgetlcs.api.routes.v1.event.eventRoutesV1
 import com.lowbudgetlcs.api.routes.v1.event.group.eventGroupRoutesV1
@@ -13,6 +14,8 @@ import com.lowbudgetlcs.api.routes.v1.stream.streamRoutesV1
 import com.lowbudgetlcs.api.routes.v1.team.teamRoutesV1
 import com.lowbudgetlcs.domain.LiveEvents
 import com.lowbudgetlcs.domain.account.IAccountService
+import com.lowbudgetlcs.domain.auth.IAppKeyService
+import com.lowbudgetlcs.domain.auth.IAuthService
 import com.lowbudgetlcs.domain.event.IEventService
 import com.lowbudgetlcs.domain.eventgroup.IEventGroupService
 import com.lowbudgetlcs.domain.player.IPlayerService
@@ -33,6 +36,8 @@ fun Route.apiRoutes() {
     val eventGroupService by inject<IEventGroupService>()
     val statsService by inject<IStatsService>()
     val liveEvents by inject<LiveEvents>()
+    val authService by inject<IAuthService>()
+    val appKeyService by inject<IAppKeyService>()
 
     route("/api/v1") {
         authenticate("auth-session", "auth-token") {
@@ -49,7 +54,7 @@ fun Route.apiRoutes() {
                     gameRoutesV1(statsService)
                     statsRoutesV1(statsService)
                 }
-                streamRoutesV1(liveEvents)
+                streamRoutesV1(liveEvents) { call -> recheckCredential(call, authService, appKeyService) }
             }
         }
     }

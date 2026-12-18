@@ -39,8 +39,8 @@ import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import java.time.Instant
 
 private val callers: Map<String, ApiPrincipal> =
@@ -111,10 +111,12 @@ class LimitsRouteTest :
         }
 
         "with the bulkhead full an App gets 503 while an Organizer and a first-party key get 200" {
+            val holding = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
             limitsTest({
                 install(AppBulkhead) { permits = 1 }
                 get("/hold") {
+                    holding.complete(Unit)
                     release.await()
                     call.respond("held")
                 }
@@ -122,7 +124,7 @@ class LimitsRouteTest :
             }) {
                 coroutineScope {
                     val holder = async { getAs("app", "/hold") }
-                    delay(200)
+                    holding.await()
                     val busy = getAs("app2")
                     busy.status shouldBe HttpStatusCode.ServiceUnavailable
                     busy.headers[HttpHeaders.RetryAfter] shouldBe "1"
@@ -137,17 +139,19 @@ class LimitsRouteTest :
         }
 
         "a key may hold two open streams; the third is a 429 and closing one frees a slot" {
+            val opened = Channel<Unit>(Channel.UNLIMITED)
             val release = CompletableDeferred<Unit>()
             limitsTest({
                 install(StreamLimits)
                 get("/x") {
+                    opened.send(Unit)
                     release.await()
                     call.respond("closed")
                 }
             }) {
                 coroutineScope {
                     val open = List(2) { async { getAs("app") } }
-                    delay(200)
+                    repeat(2) { opened.receive() }
                     getAs("app").status shouldBe HttpStatusCode.TooManyRequests
                     release.complete(Unit)
                     open.awaitAll().forEach { it.status shouldBe HttpStatusCode.OK }
