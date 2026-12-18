@@ -3,6 +3,7 @@ package com.lowbudgetlcs.api
 import com.lowbudgetlcs.api.dto.Error
 import com.lowbudgetlcs.domain.ConflictException
 import com.lowbudgetlcs.domain.InvalidRequestException
+import com.lowbudgetlcs.domain.auth.ForbiddenException
 import com.lowbudgetlcs.domain.auth.UnauthorizedException
 import com.lowbudgetlcs.gateways.GatewayException
 import com.lowbudgetlcs.gateways.riot.RiotApiException
@@ -80,6 +81,12 @@ fun Application.setupStatusPages() {
             logger.error("⚠️ Unauthorized")
             val code = HttpStatusCode.Unauthorized
             val e = Error(code = code.value, message = cause.message ?: "Not authorized.")
+            call.respond(code, e)
+        }
+        exception<ForbiddenException> { call, cause ->
+            logger.warn("⚠️ Forbidden: ${cause.message}")
+            val code = HttpStatusCode.Forbidden
+            val e = Error(code = code.value, message = cause.message ?: "Forbidden.")
             call.respond(code, e)
         }
         exception<Throwable> { call, cause ->

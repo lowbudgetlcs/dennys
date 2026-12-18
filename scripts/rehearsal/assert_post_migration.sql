@@ -87,6 +87,12 @@ BEGIN
                          'player_vision', 'player_pings', 'player_farming');
   IF n <> 0 THEN RAISE EXCEPTION 'V018 left % of the V001 stats tables', n; END IF;
 
+  SELECT count(*) INTO n FROM users
+    WHERE (username = 'rehearsal_admin' AND roles = ARRAY['ADMIN'] AND is_active)
+       OR (username = 'rehearsal_organizer' AND roles = ARRAY['ORGANIZER'] AND is_active)
+       OR (username = 'default_user' AND roles = ARRAY['ORGANIZER'] AND NOT is_active);
+  IF n <> 3 THEN RAISE EXCEPTION 'V019 mapped % of 3 legacy users as expected', n; END IF;
+
   SELECT count(*) INTO n FROM flyway_schema_history WHERE success AND version IN ('011', '012', '013', '014');
   IF n <> 4 THEN RAISE EXCEPTION 'ledger does not record V011-V014 as applied (found %/4)', n; END IF;
 

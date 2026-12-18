@@ -1,3 +1,4 @@
+import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.user.models.NewUser
 import com.lowbudgetlcs.domain.user.models.User
 import com.lowbudgetlcs.domain.user.models.toUser
@@ -46,10 +47,10 @@ class UserRepositoryTest :
             NewUser(
                 username = username,
                 passwordHash = passwordHash,
-                roles = setOf("admin", "user"),
+                roles = setOf(Role.ADMIN, Role.ORGANIZER),
             )
 
-        val newUser2 = NewUser(username2, passwordHash, setOf("user"))
+        val newUser2 = NewUser(username2, passwordHash, setOf(Role.ORGANIZER))
 
         "getAll() starts empty" {
             val users = repo.getAll()

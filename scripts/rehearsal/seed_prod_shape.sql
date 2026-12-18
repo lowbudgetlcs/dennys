@@ -47,3 +47,9 @@ SELECT setval(pg_get_serial_sequence('dennys.events', 'id'), 4);
 SELECT setval(pg_get_serial_sequence('dennys.teams', 'id'), 40);
 SELECT setval(pg_get_serial_sequence('dennys.series', 'id'), 1320);
 SELECT setval(pg_get_serial_sequence('dennys.games', 'id'), 2180);
+
+-- Production joins roles with ',' even though the pre-V019 code split on ':'.
+INSERT INTO users (username, password_hash, roles) VALUES
+  ('rehearsal_admin', 'x', 'user,admin'),
+  ('rehearsal_organizer', 'x', 'user'),
+  ('default_user', 'x', 'user');

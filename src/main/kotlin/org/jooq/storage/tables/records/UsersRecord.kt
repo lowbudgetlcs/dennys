@@ -27,9 +27,9 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
         set(value): Unit = set(2, value)
         get(): String? = get(2) as String?
 
-    open var roles: String?
+    open var roles: Array<String?>?
         set(value): Unit = set(3, value)
-        get(): String? = get(3) as String?
+        get(): Array<String?>? = get(3) as Array<String?>?
 
     @Suppress("INAPPLICABLE_JVM_NAME")
     @set:JvmName("setIsActive")
@@ -46,7 +46,7 @@ open class UsersRecord() : UpdatableRecordImpl<UsersRecord>(Users.USERS) {
     /**
      * Create a detached, initialised UsersRecord
      */
-    constructor(id: Int? = null, username: String? = null, passwordHash: String? = null, roles: String? = null, isActive: Boolean? = null): this() {
+    constructor(id: Int? = null, username: String? = null, passwordHash: String? = null, roles: Array<String?>? = null, isActive: Boolean? = null): this() {
         this.id = id
         this.username = username
         this.passwordHash = passwordHash
