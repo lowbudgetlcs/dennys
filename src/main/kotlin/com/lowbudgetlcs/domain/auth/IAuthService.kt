@@ -19,7 +19,7 @@ interface IAuthService {
 
     fun clearSession(session: Session)
 
-    fun validateSession(session: Session)
+    fun validateSession(session: Session): User
 
     suspend fun createAccessToken(newToken: NewAccessToken): FreshAccessToken
 

@@ -1,7 +1,7 @@
 package com.lowbudgetlcs.api
 
-import com.lowbudgetlcs.api.dto.auth.UserPrincipal
 import com.lowbudgetlcs.api.dto.auth.UserSession
+import com.lowbudgetlcs.api.dto.auth.toPrincipal
 import com.lowbudgetlcs.api.dto.auth.toSession
 import com.lowbudgetlcs.domain.auth.IAuthService
 import com.lowbudgetlcs.domain.auth.UnauthorizedException
@@ -20,18 +20,14 @@ fun Application.setupAuth() {
             userParamName = "username"
             passwordParamName = "password"
             validate { credentials ->
-                val user = authService.authenticate(credentials.name.toUsername(), credentials.password.toMasked())
-                UserPrincipal(user.id.value, user.username.value, user.roles)
+                authService.authenticate(credentials.name.toUsername(), credentials.password.toMasked()).toPrincipal()
             }
             challenge {
                 call.respond(HttpStatusCode.Unauthorized, "Invalid credentials passed.")
             }
         }
         session<UserSession>("auth-session") {
-            validate { session ->
-                authService.validateSession(session.toSession())
-                session
-            }
+            validate { session -> authService.validateSession(session.toSession()).toPrincipal() }
             challenge {
                 throw UnauthorizedException("Invalid session.")
             }
@@ -39,8 +35,7 @@ fun Application.setupAuth() {
         bearer("auth-token") {
             realm = "/"
             authenticate { bearer ->
-                val user = authService.authenticate(bearer.token)
-                UserPrincipal(user.id.value, user.username.value, user.roles)
+                authService.authenticate(bearer.token).toPrincipal()
             }
         }
     }

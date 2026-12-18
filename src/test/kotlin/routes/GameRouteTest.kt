@@ -22,7 +22,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.resources.Resources
-import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import io.mockk.every
 import io.mockk.mockk
@@ -64,7 +63,7 @@ private fun getGame(
     install(ContentNegotiation) { json() }
     application {
         setupStatusPages()
-        routing { gameRoutesV1(service) }
+        authenticatedRouting { gameRoutesV1(service) }
     }
     check(client.get(path))
 }

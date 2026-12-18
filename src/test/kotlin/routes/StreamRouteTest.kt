@@ -12,7 +12,6 @@ import io.kotest.core.annotation.Isolate
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.plugins.sse.sse
-import io.ktor.server.routing.routing
 import io.ktor.server.sse.SSE
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.coroutineScope
@@ -40,7 +39,7 @@ class StreamRouteTest :
                 )
             testApplication {
                 install(SSE)
-                routing { streamRoutesV1(live) }
+                application { authenticatedRouting { streamRoutesV1(live) } }
                 val client = createClient { install(ClientSSE) }
                 coroutineScope {
                     // A shared flow only reaches subscribers already listening, so keep emitting until one is.

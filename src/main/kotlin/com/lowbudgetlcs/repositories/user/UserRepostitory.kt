@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.repositories.user
 
+import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.user.models.NewUser
 import com.lowbudgetlcs.domain.user.models.User
 import com.lowbudgetlcs.domain.user.models.toUserId
@@ -28,7 +29,7 @@ class UserRepostitory(
                 ).set(USERS.USERNAME, newUser.username.value)
                 .set(USERS.PASSWORD_HASH, newUser.passwordHash)
                 .set(USERS.IS_ACTIVE, newUser.isActive)
-                .set(USERS.ROLES, newUser.roles.joinToString(":"))
+                .set(USERS.ROLES, newUser.roles.map { it.name }.toTypedArray())
                 .returning(USERS.ID)
                 .fetchOne()
                 ?.get(USERS.ID)
@@ -50,7 +51,7 @@ class UserRepostitory(
         val username = row[USERS.USERNAME] ?: return null
         val password = row[USERS.PASSWORD_HASH] ?: return null
         val isActive = row[USERS.IS_ACTIVE] ?: return null
-        val roles = row[USERS.ROLES]?.split(":")?.toSet() ?: return null
+        val roles = row[USERS.ROLES]?.mapNotNull { it?.let(Role::valueOf) }?.toSet() ?: return null
         return User(
             id = userId,
             username = username.toUsername(),

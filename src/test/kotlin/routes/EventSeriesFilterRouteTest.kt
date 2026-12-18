@@ -11,7 +11,6 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.get
 import io.ktor.server.resources.Resources
-import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import io.mockk.every
 import io.mockk.mockk
@@ -27,7 +26,7 @@ class EventSeriesFilterRouteTest :
 
             testApplication {
                 install(Resources)
-                application { routing { eventRoutesV1(eventService, mockk()) } }
+                application { authenticatedRouting { eventRoutesV1(eventService, mockk()) } }
 
                 client.get("/event/3/series?status=COMPLETE")
             }
@@ -42,7 +41,7 @@ class EventSeriesFilterRouteTest :
 
             testApplication {
                 install(Resources)
-                application { routing { eventRoutesV1(eventService, mockk()) } }
+                application { authenticatedRouting { eventRoutesV1(eventService, mockk()) } }
 
                 client.get("/event?status=ACTIVE")
             }
