@@ -94,8 +94,6 @@ private class FakeAuth(
         password: Masked,
     ): String = if (loginSucceeds) "tok" else throw UnauthorizedException("Invalid credentials.")
 
-    override suspend fun authenticate(token: String): User = organizer
-
     override suspend fun validateSession(token: String): User =
         if (token == "tok") organizer else throw UnauthorizedException("Invalid session.")
 

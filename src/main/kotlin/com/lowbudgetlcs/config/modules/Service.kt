@@ -3,7 +3,9 @@ package com.lowbudgetlcs.config.modules
 import com.lowbudgetlcs.domain.LiveEvents
 import com.lowbudgetlcs.domain.account.AccountService
 import com.lowbudgetlcs.domain.account.IAccountService
+import com.lowbudgetlcs.domain.auth.AppKeyService
 import com.lowbudgetlcs.domain.auth.AuthService
+import com.lowbudgetlcs.domain.auth.IAppKeyService
 import com.lowbudgetlcs.domain.auth.IAuthService
 import com.lowbudgetlcs.domain.event.EventService
 import com.lowbudgetlcs.domain.event.IEventService
@@ -39,10 +41,10 @@ val serviceModule =
             AuthService(
                 get(),
                 get(),
-                get(),
                 passwordHasher = get(named("argon2")),
                 tokenHasher = get(named("sha256")),
             )
         }
+        single<IAppKeyService> { AppKeyService(get(), keyHasher = get(named("sha256"))) }
         single<IUserService> { UserService(get()) }
     }

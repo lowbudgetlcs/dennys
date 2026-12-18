@@ -12,8 +12,6 @@ interface IAuthService {
         password: Masked,
     ): String
 
-    suspend fun authenticate(token: String): User
-
     /** The session's active user. Renews the session's expiry while it's in use. */
     suspend fun validateSession(token: String): User
 

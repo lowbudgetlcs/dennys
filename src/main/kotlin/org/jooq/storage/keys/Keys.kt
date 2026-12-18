@@ -8,7 +8,7 @@ import org.jooq.ForeignKey
 import org.jooq.UniqueKey
 import org.jooq.impl.DSL
 import org.jooq.impl.Internal
-import org.jooq.storage.tables.AccessTokens
+import org.jooq.storage.tables.AppKeys
 import org.jooq.storage.tables.EventGroups
 import org.jooq.storage.tables.Events
 import org.jooq.storage.tables.GameResults
@@ -25,7 +25,7 @@ import org.jooq.storage.tables.TeamToSeries
 import org.jooq.storage.tables.Teams
 import org.jooq.storage.tables.TournamentCodes
 import org.jooq.storage.tables.Users
-import org.jooq.storage.tables.records.AccessTokensRecord
+import org.jooq.storage.tables.records.AppKeysRecord
 import org.jooq.storage.tables.records.EventGroupsRecord
 import org.jooq.storage.tables.records.EventsRecord
 import org.jooq.storage.tables.records.GameResultsRecord
@@ -49,7 +49,8 @@ import org.jooq.storage.tables.records.UsersRecord
 // UNIQUE and PRIMARY KEY definitions
 // -------------------------------------------------------------------------
 
-val ACCESS_TOKENS_PKEY: UniqueKey<AccessTokensRecord> = Internal.createUniqueKey(AccessTokens.ACCESS_TOKENS, DSL.name("access_tokens_pkey"), arrayOf(AccessTokens.ACCESS_TOKENS.TOKEN_HASH), true)
+val APP_KEYS_KEY_HASH_KEY: UniqueKey<AppKeysRecord> = Internal.createUniqueKey(AppKeys.APP_KEYS, DSL.name("app_keys_key_hash_key"), arrayOf(AppKeys.APP_KEYS.KEY_HASH), true)
+val APP_KEYS_PKEY: UniqueKey<AppKeysRecord> = Internal.createUniqueKey(AppKeys.APP_KEYS, DSL.name("app_keys_pkey"), arrayOf(AppKeys.APP_KEYS.ID), true)
 val EVENT_GROUPS_NAME_KEY: UniqueKey<EventGroupsRecord> = Internal.createUniqueKey(EventGroups.EVENT_GROUPS, DSL.name("event_groups_name_key"), arrayOf(EventGroups.EVENT_GROUPS.NAME), true)
 val EVENT_GROUPS_PKEY: UniqueKey<EventGroupsRecord> = Internal.createUniqueKey(EventGroups.EVENT_GROUPS, DSL.name("event_groups_pkey"), arrayOf(EventGroups.EVENT_GROUPS.ID), true)
 val EVENTS_NAME_KEY: UniqueKey<EventsRecord> = Internal.createUniqueKey(Events.EVENTS, DSL.name("events_name_key"), arrayOf(Events.EVENTS.NAME), true)
@@ -82,7 +83,7 @@ val USERS_USERNAME_KEY: UniqueKey<UsersRecord> = Internal.createUniqueKey(Users.
 // FOREIGN KEY definitions
 // -------------------------------------------------------------------------
 
-val ACCESS_TOKENS__ACCESS_TOKENS_USER_ID_FKEY: ForeignKey<AccessTokensRecord, UsersRecord> = Internal.createForeignKey(AccessTokens.ACCESS_TOKENS, DSL.name("access_tokens_user_id_fkey"), arrayOf(AccessTokens.ACCESS_TOKENS.USER_ID), org.jooq.storage.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val APP_KEYS__APP_KEYS_USER_ID_FKEY: ForeignKey<AppKeysRecord, UsersRecord> = Internal.createForeignKey(AppKeys.APP_KEYS, DSL.name("app_keys_user_id_fkey"), arrayOf(AppKeys.APP_KEYS.USER_ID), org.jooq.storage.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
 val EVENTS__EVENTS_EVENT_GROUP_ID_FKEY: ForeignKey<EventsRecord, EventGroupsRecord> = Internal.createForeignKey(Events.EVENTS, DSL.name("events_event_group_id_fkey"), arrayOf(Events.EVENTS.EVENT_GROUP_ID), org.jooq.storage.keys.EVENT_GROUPS_PKEY, arrayOf(EventGroups.EVENT_GROUPS.ID), true)
 val GAME_RESULTS__GAME_RESULTS_GAME_ID_FKEY: ForeignKey<GameResultsRecord, GamesRecord> = Internal.createForeignKey(GameResults.GAME_RESULTS, DSL.name("game_results_game_id_fkey"), arrayOf(GameResults.GAME_RESULTS.GAME_ID), org.jooq.storage.keys.GAMES_PKEY, arrayOf(Games.GAMES.ID), true)
 val GAME_RESULTS__GAME_RESULTS_LOSER_TEAM_ID_FKEY: ForeignKey<GameResultsRecord, TeamsRecord> = Internal.createForeignKey(GameResults.GAME_RESULTS, DSL.name("game_results_loser_team_id_fkey"), arrayOf(GameResults.GAME_RESULTS.LOSER_TEAM_ID), org.jooq.storage.keys.TEAMS_PKEY, arrayOf(Teams.TEAMS.ID), true)
