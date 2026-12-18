@@ -1,5 +1,7 @@
 package com.lowbudgetlcs.api.routes
 
+import com.lowbudgetlcs.api.appBulkhead
+import com.lowbudgetlcs.api.callerRateLimit
 import com.lowbudgetlcs.api.routes.v1.account.accountRoutesV1
 import com.lowbudgetlcs.api.routes.v1.event.eventRoutesV1
 import com.lowbudgetlcs.api.routes.v1.event.group.eventGroupRoutesV1
@@ -34,17 +36,21 @@ fun Route.apiRoutes() {
 
     route("/api/v1") {
         authenticate("auth-session", "auth-token") {
-            eventRoutesV1(eventService = eventService, seriesService = seriesService)
-            teamRoutesV1(teamService = teamService)
-            playerRoutesV1(playerService = playerService)
-            accountRoutesV1(accountService = accountService)
-            seriesRoutesV1(
-                seriesService = seriesService,
-            )
-            eventGroupRoutesV1(eventGroupService)
-            gameRoutesV1(statsService)
-            statsRoutesV1(statsService)
-            streamRoutesV1(liveEvents)
+            callerRateLimit {
+                appBulkhead {
+                    eventRoutesV1(eventService = eventService, seriesService = seriesService)
+                    teamRoutesV1(teamService = teamService)
+                    playerRoutesV1(playerService = playerService)
+                    accountRoutesV1(accountService = accountService)
+                    seriesRoutesV1(
+                        seriesService = seriesService,
+                    )
+                    eventGroupRoutesV1(eventGroupService)
+                    gameRoutesV1(statsService)
+                    statsRoutesV1(statsService)
+                }
+                streamRoutesV1(liveEvents)
+            }
         }
     }
 }

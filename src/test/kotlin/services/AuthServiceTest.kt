@@ -98,6 +98,12 @@ class AuthServiceTest :
             listOf(unknown.message, deactivated.message) shouldBe listOf(wrong.message, wrong.message)
         }
 
+        "a password over 128 characters is rejected without hashing it" {
+            val f = AuthFixture()
+            shouldThrow<UnauthorizedException> { f.service.login(user.username, "x".repeat(129).toMasked()) }
+            coVerify(exactly = 0) { f.passwords.verify(any(), any()) }
+        }
+
         "an unknown or expired session is rejected" {
             shouldThrow<UnauthorizedException> { AuthFixture(storedSession = null).service.validateSession("t") }
             val expired = AuthFixture(storedSession = sessionExpiringIn("t", Duration.ofSeconds(-1)))

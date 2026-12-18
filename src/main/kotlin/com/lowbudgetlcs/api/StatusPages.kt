@@ -16,6 +16,7 @@ import io.ktor.server.plugins.statuspages.*
 import io.ktor.server.response.*
 
 fun Application.setupStatusPages() {
+    val authFailures = AuthFailureLimiter()
     install(StatusPages) {
         exception<BadRequestException> { call, cause ->
             logger.warn("⚠️ Bad request: ${cause.message}")
@@ -78,10 +79,24 @@ fun Application.setupStatusPages() {
             call.respond(code, e)
         }
         exception<UnauthorizedException> { call, cause ->
-            logger.error("⚠️ Unauthorized")
+            logger.warn("⚠️ Unauthorized: ${cause.message}")
+            val wait = authFailures.recordFailure(call.clientIp())
+            if (wait !=
+                null
+            ) {
+                return@exception call.respondTooMany(wait, "Too many failed credentials from this address.")
+            }
             val code = HttpStatusCode.Unauthorized
             val e = Error(code = code.value, message = cause.message ?: "Not authorized.")
             call.respond(code, e)
+        }
+        exception<TooManyRequestsException> { call, cause ->
+            call.respondTooMany(cause.retryAfterSeconds, cause.message ?: "Too many requests.")
+        }
+        exception<ServerBusyException> { call, cause ->
+            val code = HttpStatusCode.ServiceUnavailable
+            call.response.header(HttpHeaders.RetryAfter, 1)
+            call.respond(code, Error(code = code.value, message = cause.message ?: "Busy."))
         }
         exception<ForbiddenException> { call, cause ->
             logger.warn("⚠️ Forbidden: ${cause.message}")
@@ -96,4 +111,14 @@ fun Application.setupStatusPages() {
             call.respond(code, e)
         }
     }
+}
+
+private suspend fun ApplicationCall.respondTooMany(
+    retryAfterSeconds: Long,
+    message: String,
+) {
+    logger.warn("⚠️ Too many requests: $message")
+    val code = HttpStatusCode.TooManyRequests
+    response.header(HttpHeaders.RetryAfter, retryAfterSeconds)
+    respond(code, Error(code = code.value, message = message))
 }

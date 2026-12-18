@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.api.routes
 
+import com.lowbudgetlcs.api.callerRateLimit
 import com.lowbudgetlcs.api.dto.auth.AppKeyScopesPatchDto
 import com.lowbudgetlcs.api.dto.auth.NewAppKeyDto
 import com.lowbudgetlcs.api.dto.auth.NewUserDto
@@ -37,49 +38,54 @@ fun Route.adminRoutes() {
     val userService by inject<IUserService>()
     route("/admin") {
         authenticate("auth-session") {
-            requireScope(Scope.ADMIN) {
-                route("/keys") {
-                    get { call.respond(appKeyService.list().map { it.toDto() }) }
-                    post {
-                        val dto = call.receive<NewAppKeyDto>()
-                        val adminId = call.principal<UserPrincipal>()!!.userId.toUserId()
-                        call.respond(HttpStatusCode.Created, appKeyService.issue(dto.toNewAppKey(), adminId).toDto())
-                    }
-                    patch("/{id}/scopes") {
-                        val dto = call.receive<AppKeyScopesPatchDto>()
-                        val scopes =
-                            appKeyService.changeScopes(
-                                call.idParam(),
-                                Scope.forAppKey(dto.add),
-                                Scope.forAppKey(dto.remove),
+            callerRateLimit {
+                requireScope(Scope.ADMIN) {
+                    route("/keys") {
+                        get { call.respond(appKeyService.list().map { it.toDto() }) }
+                        post {
+                            val dto = call.receive<NewAppKeyDto>()
+                            val adminId = call.principal<UserPrincipal>()!!.userId.toUserId()
+                            call.respond(
+                                HttpStatusCode.Created,
+                                appKeyService.issue(dto.toNewAppKey(), adminId).toDto(),
                             )
-                        call.respond(scopes.toScopeValues())
+                        }
+                        patch("/{id}/scopes") {
+                            val dto = call.receive<AppKeyScopesPatchDto>()
+                            val scopes =
+                                appKeyService.changeScopes(
+                                    call.idParam(),
+                                    Scope.forAppKey(dto.add),
+                                    Scope.forAppKey(dto.remove),
+                                )
+                            call.respond(scopes.toScopeValues())
+                        }
+                        delete("/{id}") {
+                            appKeyService.revoke(call.idParam())
+                            call.respond(HttpStatusCode.NoContent)
+                        }
                     }
-                    delete("/{id}") {
-                        appKeyService.revoke(call.idParam())
-                        call.respond(HttpStatusCode.NoContent)
-                    }
-                }
-                route("/users") {
-                    get { call.respond(userService.list().map { it.toDto() }) }
-                    post {
-                        val dto = call.receive<NewUserDto>()
-                        val user = userService.create(dto.username.toUsername(), dto.password.toMasked(), dto.roles)
-                        call.respond(HttpStatusCode.Created, user.toDto())
-                    }
-                    patch("/{id}") {
-                        val dto = call.receive<PatchUserDto>()
-                        val adminId = call.principal<UserPrincipal>()!!.userId.toUserId()
-                        call.respond(
-                            userService.update(adminId, call.idParam().toUserId(), dto.roles, dto.isActive).toDto(),
-                        )
-                    }
-                    post("/{id}/password") {
-                        userService.resetPassword(
-                            call.idParam().toUserId(),
-                            call.receive<SetPasswordDto>().password.toMasked(),
-                        )
-                        call.respond(HttpStatusCode.NoContent)
+                    route("/users") {
+                        get { call.respond(userService.list().map { it.toDto() }) }
+                        post {
+                            val dto = call.receive<NewUserDto>()
+                            val user = userService.create(dto.username.toUsername(), dto.password.toMasked(), dto.roles)
+                            call.respond(HttpStatusCode.Created, user.toDto())
+                        }
+                        patch("/{id}") {
+                            val dto = call.receive<PatchUserDto>()
+                            val adminId = call.principal<UserPrincipal>()!!.userId.toUserId()
+                            call.respond(
+                                userService.update(adminId, call.idParam().toUserId(), dto.roles, dto.isActive).toDto(),
+                            )
+                        }
+                        post("/{id}/password") {
+                            userService.resetPassword(
+                                call.idParam().toUserId(),
+                                call.receive<SetPasswordDto>().password.toMasked(),
+                            )
+                            call.respond(HttpStatusCode.NoContent)
+                        }
                     }
                 }
             }

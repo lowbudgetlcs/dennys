@@ -7,13 +7,15 @@ import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import javax.sql.DataSource
 
+const val DB_POOL_SIZE = 30
+
 fun createDslContext(dbConfig: DatabaseConfig): DSLContext {
     val dataSource: DataSource by lazy {
         val config =
             HikariConfig().apply {
                 jdbcUrl = dbConfig.url.value
                 password = dbConfig.password.value
-                maximumPoolSize = 30
+                maximumPoolSize = DB_POOL_SIZE
                 minimumIdle = 5
                 idleTimeout = 10000
                 connectionTimeout = 30000

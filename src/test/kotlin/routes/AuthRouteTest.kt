@@ -2,6 +2,8 @@ package routes
 
 import com.lowbudgetlcs.api.routes.authRoutes
 import com.lowbudgetlcs.api.setupAuth
+import com.lowbudgetlcs.api.setupForwardedHeaders
+import com.lowbudgetlcs.api.setupRateLimits
 import com.lowbudgetlcs.api.setupSessions
 import com.lowbudgetlcs.api.setupStatusPages
 import com.lowbudgetlcs.config.CookieConfig
@@ -72,7 +74,9 @@ private fun authTest(
     application {
         setupStatusPages()
         setupAuth()
+        setupForwardedHeaders()
         setupSessions()
+        setupRateLimits()
         routing {
             authRoutes()
             authenticate("auth-session", "auth-token") { get("/probe") { call.respond("ok") } }

@@ -6,6 +6,7 @@ import com.lowbudgetlcs.api.dto.auth.UserPrincipal
 import com.lowbudgetlcs.api.routes.apiRoutes
 import com.lowbudgetlcs.api.routes.v1.series.seriesRoutesV1
 import com.lowbudgetlcs.api.routes.v1.stats.statsRoutesV1
+import com.lowbudgetlcs.api.setupRateLimits
 import com.lowbudgetlcs.api.setupStatusPages
 import com.lowbudgetlcs.domain.LiveEvents
 import com.lowbudgetlcs.domain.account.IAccountService
@@ -104,7 +105,10 @@ class ScopeRouteTest :
                     provider("auth-token") { authenticate { } }
                 }
                 var handlers = emptyList<String>()
-                application { handlers = routing { apiRoutes() }.getAllRoutes().map { it.toString() } }
+                application {
+                    setupRateLimits()
+                    handlers = routing { apiRoutes() }.getAllRoutes().map { it.toString() }
+                }
                 startApplication()
 
                 handlers.shouldNotBeEmpty()
