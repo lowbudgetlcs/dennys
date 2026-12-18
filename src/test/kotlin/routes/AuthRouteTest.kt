@@ -31,7 +31,10 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.auth.authenticate
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.response.respond
+import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -57,7 +60,10 @@ private fun authTest(
         setupStatusPages()
         setupAuth()
         setupSessions()
-        routing { authRoutes() }
+        routing {
+            authRoutes()
+            authenticate("auth-session", "auth-token") { get("/probe") { call.respond("ok") } }
+        }
     }
     block()
 }
@@ -147,6 +153,17 @@ class AuthRouteTest :
                         overHttps()
                         header(HttpHeaders.Authorization, "Bearer dny_key")
                     }.status shouldBe HttpStatusCode.Unauthorized
+            }
+        }
+
+        "a stale session cookie doesn't hide a valid key sent with it" {
+            authTest(FakeAuth()) {
+                client
+                    .get("/probe") {
+                        withSession("stale")
+                        header(HttpHeaders.Authorization, "Bearer dny_key")
+                    }.status shouldBe HttpStatusCode.OK
+                client.get("/probe") { withSession("stale") }.status shouldBe HttpStatusCode.Unauthorized
             }
         }
 

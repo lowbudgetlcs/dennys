@@ -14,7 +14,14 @@ fun Application.setupAuth() {
     val authService by inject<IAuthService>()
     install(Authentication) {
         session<String>("auth-session") {
-            validate { token -> authService.validateSession(token).toPrincipal() }
+            validate { token ->
+                // Null instead of a 401, so a dead cookie doesn't hide a valid key sent alongside it.
+                try {
+                    authService.validateSession(token).toPrincipal()
+                } catch (_: UnauthorizedException) {
+                    null
+                }
+            }
             challenge { throw UnauthorizedException("Invalid session.") }
         }
         bearer("auth-token") {

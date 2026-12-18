@@ -9,6 +9,10 @@ import com.lowbudgetlcs.repositories.session.ISessionRepository
 import com.lowbudgetlcs.repositories.tokens.IAccessTokenRepository
 import com.lowbudgetlcs.repositories.user.IUserRepository
 import com.sksamuel.hoplite.Masked
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -30,13 +34,17 @@ class AuthService(
 ) : IAuthService {
     private val logger: Logger = LoggerFactory.getLogger(this::class.java)
 
+    // A missing user still pays for one verify, so response time doesn't reveal which usernames exist.
+    private val absentUserHash =
+        CoroutineScope(Dispatchers.IO).async(start = CoroutineStart.LAZY) { passwordHasher.hash(newSecret()) }
+
     override suspend fun login(
         username: Username,
         password: Masked,
     ): String {
-        val user = userRepo.getByUsername(username) ?: throw UnauthorizedException("Invalid credentials.")
-        requirePassword(user, password)
-        if (!user.isActive) throw UnauthorizedException("Inactive user.")
+        val user = userRepo.getByUsername(username)
+        val matches = passwordMatches(password, user?.passwordHash ?: absentUserHash.await())
+        if (user == null || !matches || !user.isActive) throw UnauthorizedException("Invalid credentials.")
         sessionRepo.deleteExpired()
         val token = newSecret()
         sessionRepo.insert(Session(tokenHasher.hash(token), user.id, Instant.now() + SESSION_TTL))
@@ -73,22 +81,15 @@ class AuthService(
         newPassword: Masked,
     ) {
         val user = userRepo.getById(userId) ?: throw UnauthorizedException("Invalid session.")
-        requirePassword(user, currentPassword)
+        if (!passwordMatches(currentPassword, user.passwordHash)) throw UnauthorizedException("Invalid credentials.")
         requireValidPassword(newPassword.value)
         userRepo.updatePassword(userId, passwordHasher.hash(newPassword.value))
         sessionRepo.deleteForUser(userId, keepTokenHash = tokenHasher.hash(sessionToken))
     }
 
-    private suspend fun requirePassword(
-        user: User,
+    // No stored password is this long, and Argon2's cost grows with input, so don't hash it at all.
+    private suspend fun passwordMatches(
         password: Masked,
-    ) {
-        if (!passwordHasher.verify(
-                password.value,
-                user.passwordHash,
-            )
-        ) {
-            throw UnauthorizedException("Invalid credentials.")
-        }
-    }
+        hash: String,
+    ): Boolean = password.value.length <= MAX_PASSWORD_LENGTH && passwordHasher.verify(password.value, hash)
 }

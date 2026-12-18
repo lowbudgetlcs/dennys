@@ -19,6 +19,7 @@ import io.kotest.matchers.longs.shouldBeBetween
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldMatch
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -80,6 +81,21 @@ class AuthServiceTest :
             val inactive = AuthFixture(user.copy(isActive = false))
             shouldThrow<UnauthorizedException> { inactive.service.login(user.username, "right".toMasked()) }
             verify(exactly = 0) { inactive.sessions.insert(any()) }
+        }
+
+        "an unknown username pays for one verify and fails like a wrong password; so does an inactive user" {
+            val f = AuthFixture()
+            every { f.users.getByUsername("ghost".toUsername()) } returns null
+            val unknown =
+                shouldThrow<UnauthorizedException> { f.service.login("ghost".toUsername(), "right".toMasked()) }
+            coVerify(exactly = 1) { f.passwords.verify("right", any()) }
+
+            val inactive = AuthFixture(user.copy(isActive = false))
+            val deactivated =
+                shouldThrow<UnauthorizedException> { inactive.service.login(user.username, "right".toMasked()) }
+            val wrong =
+                shouldThrow<UnauthorizedException> { AuthFixture().service.login(user.username, "wrong".toMasked()) }
+            listOf(unknown.message, deactivated.message) shouldBe listOf(wrong.message, wrong.message)
         }
 
         "an unknown or expired session is rejected" {
