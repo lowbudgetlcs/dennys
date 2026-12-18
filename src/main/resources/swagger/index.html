@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dennys API</title>
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.26.1/swagger-ui.css">
+</head>
+<body>
+<div id="swagger-ui"></div>
+<script src="https://unpkg.com/swagger-ui-dist@5.26.1/swagger-ui-bundle.js" crossorigin></script>
+<script>
+  // The spec is filtered per viewer, so the page reloads whenever the credential changes.
+  const KEY = "dennys.appKey";
+  const reloadSoon = () => setTimeout(() => location.reload(), 400);
+
+  const ui = SwaggerUIBundle({
+    url: "/openapi.yaml",
+    dom_id: "#swagger-ui",
+    persistAuthorization: false,
+    // Adds the App key to every call, the spec fetch included, so the spec matches the key.
+    requestInterceptor: (req) => {
+      const key = sessionStorage.getItem(KEY);
+      if (key && !req.headers.Authorization) req.headers.Authorization = `Bearer ${key}`;
+      req.credentials = "same-origin";
+      return req;
+    },
+    responseInterceptor: (res) => {
+      const path = new URL(res.url, location.origin).pathname;
+      if (res.ok && (path === "/auth/login" || path === "/auth/logout")) reloadSoon();
+      return res;
+    },
+    onComplete: () => {
+      const key = sessionStorage.getItem(KEY);
+      if (key) ui.preauthorizeApiKey("appKey", key);
+    },
+  });
+
+  const authorize = ui.authActions.authorize;
+  ui.authActions.authorize = (payload) => {
+    const key = payload?.appKey?.value;
+    if (key) sessionStorage.setItem(KEY, key);
+    const result = authorize(payload);
+    if (key) reloadSoon();
+    return result;
+  };
+  const logout = ui.authActions.logout;
+  ui.authActions.logout = (names) => {
+    const result = logout(names);
+    if (names.includes("appKey")) {
+      sessionStorage.removeItem(KEY);
+      reloadSoon();
+    }
+    return result;
+  };
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 package routes
 
-import com.lowbudgetlcs.api.recheckCredential
+import com.lowbudgetlcs.api.currentPrincipal
 import com.lowbudgetlcs.api.setupAuth
 import com.lowbudgetlcs.api.setupSessions
 import com.lowbudgetlcs.api.setupStatusPages
@@ -91,7 +91,7 @@ class CredentialRecheckTest :
                                     "deactivate" -> sessions.userActive = false
                                     "revoke" -> keys.revoke(key.appKey.id)
                                 }
-                                call.respond((recheckCredential(call, sessions, keys) != null).toString())
+                                call.respond((currentPrincipal(call, sessions, keys) != null).toString())
                             }
                         }
                     }

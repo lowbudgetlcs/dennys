@@ -2,7 +2,7 @@ package com.lowbudgetlcs.api.routes
 
 import com.lowbudgetlcs.api.appBulkhead
 import com.lowbudgetlcs.api.callerRateLimit
-import com.lowbudgetlcs.api.recheckCredential
+import com.lowbudgetlcs.api.currentPrincipal
 import com.lowbudgetlcs.api.routes.v1.account.accountRoutesV1
 import com.lowbudgetlcs.api.routes.v1.event.eventRoutesV1
 import com.lowbudgetlcs.api.routes.v1.event.group.eventGroupRoutesV1
@@ -54,7 +54,7 @@ fun Route.apiRoutes() {
                     gameRoutesV1(statsService)
                     statsRoutesV1(statsService)
                 }
-                streamRoutesV1(liveEvents) { call -> recheckCredential(call, authService, appKeyService) }
+                streamRoutesV1(liveEvents) { call -> currentPrincipal(call, authService, appKeyService) }
             }
         }
     }
