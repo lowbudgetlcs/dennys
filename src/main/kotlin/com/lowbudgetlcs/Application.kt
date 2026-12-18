@@ -1,6 +1,7 @@
 package com.lowbudgetlcs
 
 import com.lowbudgetlcs.api.routes
+import com.lowbudgetlcs.config.AppConfig
 import com.lowbudgetlcs.config.RiotConfig
 import com.lowbudgetlcs.config.modules.configModule
 import com.lowbudgetlcs.config.modules.databaseModule
@@ -11,6 +12,8 @@ import com.lowbudgetlcs.config.modules.repositoryModule
 import com.lowbudgetlcs.config.modules.serviceModule
 import com.lowbudgetlcs.domain.series.ISeriesService
 import com.lowbudgetlcs.domain.series.game.IRiotMatchIngestService
+import com.lowbudgetlcs.domain.user.IUserService
+import com.lowbudgetlcs.domain.user.models.toUsername
 import com.lowbudgetlcs.serializers.InstantSerializer
 import com.lowbudgetlcs.serializers.UUIDSerializer
 import io.ktor.serialization.kotlinx.json.json
@@ -21,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import org.koin.ktor.ext.get
@@ -91,6 +95,9 @@ fun Application.module() {
                 encodeDefaults = true
             },
         )
+    }
+    get<AppConfig>().admin?.let { seed ->
+        runBlocking { get<IUserService>().seedAdmin(seed.username.toUsername(), seed.password) }
     }
     routes()
     // The tournament stub has no games-by-code, so there is nothing to poll.

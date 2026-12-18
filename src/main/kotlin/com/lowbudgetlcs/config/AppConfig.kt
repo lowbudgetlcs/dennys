@@ -7,6 +7,13 @@ data class AppConfig(
     val database: DatabaseConfig,
     val cookie: CookieConfig,
     val logging: LoggingConfig,
+    val admin: AdminSeedConfig? = null,
+)
+
+/** Set ADMIN__USERNAME and ADMIN__PASSWORD to create the first Admin on a database that has none. */
+data class AdminSeedConfig(
+    val username: String,
+    val password: Masked,
 )
 
 data class CookieConfig(

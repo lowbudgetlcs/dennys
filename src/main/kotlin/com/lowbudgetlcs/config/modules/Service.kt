@@ -46,5 +46,5 @@ val serviceModule =
             )
         }
         single<IAppKeyService> { AppKeyService(get(), keyHasher = get(named("sha256"))) }
-        single<IUserService> { UserService(get()) }
+        single<IUserService> { UserService(get(), get(), passwordHasher = get(named("argon2"))) }
     }
