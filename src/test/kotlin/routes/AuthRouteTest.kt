@@ -5,14 +5,18 @@ import com.lowbudgetlcs.api.setupAuth
 import com.lowbudgetlcs.api.setupSessions
 import com.lowbudgetlcs.api.setupStatusPages
 import com.lowbudgetlcs.config.CookieConfig
+import com.lowbudgetlcs.domain.auth.AppKeyService
+import com.lowbudgetlcs.domain.auth.IAppKeyService
 import com.lowbudgetlcs.domain.auth.IAuthService
 import com.lowbudgetlcs.domain.auth.UnauthorizedException
+import com.lowbudgetlcs.domain.auth.models.NewAppKey
 import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.user.models.User
 import com.lowbudgetlcs.domain.user.models.toUserId
 import com.lowbudgetlcs.domain.user.models.toUsername
 import com.lowbudgetlcs.domain.user.models.types.UserId
 import com.lowbudgetlcs.domain.user.models.types.Username
+import com.lowbudgetlcs.hashing.Sha256Hasher
 import com.sksamuel.hoplite.Masked
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
@@ -40,8 +44,16 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import org.koin.dsl.module
 import org.koin.ktor.plugin.KoinIsolated
+import java.security.MessageDigest
 
 private val organizer = User(7.toUserId(), "organizer".toUsername(), "hash", true, setOf(Role.ORGANIZER))
+
+/** Accepts exactly `dny_key`, so a test can send a valid key next to a stale cookie. */
+private fun knownKey() =
+    InMemoryAppKeys().apply {
+        val hash = MessageDigest.getInstance("SHA-256").digest("dny_key".toByteArray()).toHexString()
+        insert(NewAppKey("app", "o"), hash, 1.toUserId())
+    }
 
 private fun authTest(
     auth: IAuthService,
@@ -52,6 +64,7 @@ private fun authTest(
             module {
                 single { auth }
                 single { CookieConfig(secure = true) }
+                single<IAppKeyService> { AppKeyService(knownKey(), Sha256Hasher()) }
             },
         )
     }
