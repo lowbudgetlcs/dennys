@@ -9,7 +9,6 @@ import io.ktor.server.application.install
 import io.ktor.server.http.content.singlePageApplication
 import io.ktor.server.http.content.vue
 import io.ktor.server.plugins.autohead.AutoHeadResponse
-import io.ktor.server.plugins.swagger.swaggerUI
 import io.ktor.server.resources.Resources
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -42,9 +41,7 @@ fun Application.routes() {
                 vue("/frontend")
             }
         }
-        swaggerUI(path = "swagger", swaggerFile = "openapi/documentation.yaml") {
-            version = "5.26.1"
-        }
+        openApiRoutes()
         route("/health") {
             get {
                 try {

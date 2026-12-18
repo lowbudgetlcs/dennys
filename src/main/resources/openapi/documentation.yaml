@@ -2,7 +2,39 @@ openapi: 3.0.3
 info:
   title: Dennys - OpenAPI 3.0
   description: |-
-    This is the Dennys OpenAPI 3.0 specification.
+    The Dennys API: League events, teams, players, series, games and stats for LBLCS.
+
+    ## Getting access
+
+    Every operation needs a credential, apart from `POST /auth/login`. This page shows
+    the operations your credential can call, and each one says the scope it requires.
+
+    **Organizers and Admins:** run `POST /auth/login` once and the page reloads with your
+    endpoints. Change your password with `POST /auth/password`.
+
+    **Apps:** click **Authorize**, paste your `dny_…` key, and the page reloads with your
+    endpoints. To get a key, apply for access with the form for your application.
+
+    **From code:** send `Authorization: Bearer dny_…`. Keys are server-side secrets: never
+    ship one in a browser or app bundle.
+
+    ## Status codes
+
+    | Code | Meaning |
+    |---|---|
+    | 401 | No credential, or one that is wrong, expired or revoked. |
+    | 403 | The credential is valid but lacks the operation's scope. |
+    | 429 | Rate limited. Wait the seconds in `Retry-After`. Keys get their own per-minute limit (60 by default), people 300 a minute, and sign-ins 5 a minute per address. |
+    | 503 | Too many App requests are in flight. Retry after `Retry-After` (1 second). |
+
+    ## Scopes
+
+    `events:read`, `events:write`, `teams:read`, `teams:write`, `players:read`,
+    `players:write`, `series:read`, `series:write`, `stats:read`, `codes:write`,
+    `results:write` and `admin`.
+
+    A new App key gets every `*:read` scope unless an Admin chooses others. Organizers have
+    every read and write scope, and Admins also have `admin`.
   contact:
     email: lblcs.dev@gmail.com
   license:
@@ -16,13 +48,18 @@ servers:
   - url: /
 
 tags:
-  - name: Authentication
+  - name: Auth
+    description: Your own account, with a session.
+  - name: Admin – Users
+    description: Manage people's accounts. Admins only, with a session.
+  - name: Admin – App keys
+    description: Issue and manage App keys. Admins only, with a session.
   - name: Event Groups (v1)
-    description: Manage event groups
+    description: Seasons, each a group of events.
   - name: Events (v1)
-    description: Manage Event
+    description: Events in a season, with their teams and series.
   - name: Series (v1)
-    description: Create games inside of a series
+    description: Matchups between two teams, with their tournament codes and games.
   - name: Games (v1)
     description: |
       Riot match data and stats for a played game. `/match` and `/timeline` are Riot's
@@ -40,101 +77,430 @@ tags:
       must ignore fields they don't know. Renaming or removing one ships as a new view
       version and a new endpoint version, never as a change to these.
   - name: Teams (v1)
-    description: Manage teams
+    description: Teams and their rosters.
   - name: Players (v1)
-    description: Manage players
+    description: Players and their linked Riot accounts.
   - name: Accounts (v1)
-    description: Manage riot accounts
+    description: Riot accounts linked to players.
 
 paths:
-  /login:
+  /auth/login:
     post:
-      summary: Start a session with username/password.
+      summary: Sign in
+      description: |
+        Requires: nothing (public)
+
+        Starts a session and sets it in the `dennys_session` cookie. The cookie is
+        HttpOnly, so scripts never see it; the browser sends it on every later call.
+        Limited to 5 attempts a minute per address.
       operationId: login
+      x-required-scope: public
       tags:
-        - Authentication
+        - Auth
+      security: []
       requestBody:
-        description: Valid credentials
+        required: true
         content:
-          application/x-www-form-urlencoded:
+          application/json:
             schema:
               $ref: "#/components/schemas/LoginDto"
       responses:
-        "201":
-          description: >
-            Successfully authenticated.
-            The session identifier is returned in a cookie named `user-session`.
-            This cookie must be included in subsequent requests.
+        "204":
+          description: Signed in. The response sets the session cookie.
           headers:
             Set-Cookie:
               schema:
                 type: string
-                example: "user-session=%7B%22id%22%3A%226c61476b-da90-4cae-82e3-cf009e628f3e%22%2C%22userId%22%3A1%2C%22expiresAt%22%3A%222026-01-04T04%3A55%3A06.154275Z%22%7D; Max-Age=10800; Expires=Sun, 04 Jan 2026 06:55:06 GMT; Path=/; Secure; HttpOnly; SameSite=strict; $x-enc=URI_ENCODING"
+                example: "dennys_session=Hj2...; Path=/; Secure; HttpOnly; SameSite=Strict"
         "401":
-          description: Failed to authenticate
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-
-      security: [ ]
-  /logout:
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /auth/logout:
     post:
-      summary: End the current session.
-      security:
-        - cookieAuth: [ ]
-      description: Removes the currently active session.
+      summary: Sign out
+      description: |
+        Requires: a session
+
+        Ends this session and clears its cookie.
       operationId: logout
+      x-required-scope: session
       tags:
-        - Authentication
+        - Auth
+      security:
+        - session: []
+      responses:
+        "204":
+          description: Signed out.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/me:
+    get:
+      summary: Who am I
+      description: |
+        Requires: a session
+
+        The signed-in user with their roles and the scopes those roles grant.
+      operationId: me
+      x-required-scope: session
+      tags:
+        - Auth
+      security:
+        - session: []
       responses:
         "200":
-          description: Successfully deleted active session.
-        "401":
-          description: Failed to authenticate, no active session found.
+          description: The signed-in user.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
-  /createToken:
+                $ref: "#/components/schemas/MeDto"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /auth/password:
     post:
-      summary: Issue an API token for the current user.
-      security:
-        - cookieAuth: [ ]
+      summary: Change your password
       description: |
-        Create an API token for the currently logged-in user. The token is
-        returned in plaintext exactly once — only its hash is stored.
-      operationId: createToken
+        Requires: a session
+
+        Checks the current password, then sets the new one (8-128 characters).
+        Every other session of yours is signed out; this one stays signed in.
+        Limited to 5 attempts a minute per address.
+      operationId: changePassword
+      x-required-scope: session
       tags:
-        - Authentication
+        - Auth
+      security:
+        - session: []
       requestBody:
-        description: Token parameters.
+        required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/CreateTokenDto"
+              $ref: "#/components/schemas/ChangePasswordDto"
+      responses:
+        "204":
+          description: Password changed.
+        "400":
+          description: The new password is not 8-128 characters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /admin/users:
+    get:
+      summary: List users
+      description: "Requires: `admin`, with a session"
+      operationId: listUsers
+      x-required-scope: admin
+      tags:
+        - Admin – Users
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Every user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UserDto"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Create a user
+      description: |
+        Requires: `admin`, with a session
+
+        The password must be 8-128 characters, and the user needs at least one role.
+      operationId: createUser
+      x-required-scope: admin
+      tags:
+        - Admin – Users
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUserDto"
       responses:
         "201":
-          description: Successfully created token.
+          description: The new user.
           content:
-            text/plain:
+            application/json:
               schema:
-                type: string
-                example: ABCDEFG123456
+                $ref: "#/components/schemas/UserDto"
+        "400":
+          description: A bad password, an unknown role, or no roles.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "401":
-          description: Failed to authenticate.
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: The username is taken.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{userId}:
+    patch:
+      summary: Change a user's roles or active status
+      description: |
+        Requires: `admin`, with a session
+
+        Only the fields given change. Deactivating a user signs them out everywhere.
+        Admins can't change their own roles or deactivate themselves.
+      operationId: patchUser
+      x-required-scope: admin
+      tags:
+        - Admin – Users
+      security:
+        - session: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchUserDto"
+      responses:
+        "200":
+          description: The user after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDto"
+        "400":
+          description: No roles, or an Admin changing themselves.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: User not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/users/{userId}/password:
+    post:
+      summary: Set a temporary password
+      description: |
+        Requires: `admin`, with a session
+
+        Sets a temporary password (8-128 characters) and signs the user out everywhere.
+      operationId: resetUserPassword
+      x-required-scope: admin
+      tags:
+        - Admin – Users
+      security:
+        - session: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetPasswordDto"
+      responses:
+        "204":
+          description: Password set.
+        "400":
+          description: The password is not 8-128 characters.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: User not found.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /admin/keys:
+    get:
+      summary: List App keys
+      description: |
+        Requires: `admin`, with a session
 
+        Keys that haven't been revoked, expired ones included. The plaintext key is never returned.
+      operationId: listAppKeys
+      x-required-scope: admin
+      tags:
+        - Admin – App keys
+      security:
+        - session: []
+      responses:
+        "200":
+          description: Unrevoked keys.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AppKeyDto"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Issue an App key
+      description: |
+        Requires: `admin`, with a session
+
+        The response holds the plaintext `dny_…` key, the only time it's shown. Scopes
+        default to every `*:read` and the rate limit to 60 a minute. `admin` can't be granted.
+      operationId: issueAppKey
+      x-required-scope: admin
+      tags:
+        - Admin – App keys
+      security:
+        - session: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewAppKeyDto"
+      responses:
+        "201":
+          description: The new key, with its plaintext.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedAppKeyDto"
+        "400":
+          description: An unknown scope, `admin`, a blank name or owner, a limit below 1, or a past expiry.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /admin/keys/{keyId}/scopes:
+    patch:
+      summary: Add or remove a key's scopes
+      description: |
+        Requires: `admin`, with a session
+
+        Applies on the key's next request. Repeating a call changes nothing.
+      operationId: changeAppKeyScopes
+      x-required-scope: admin
+      tags:
+        - Admin – App keys
+      security:
+        - session: []
+      parameters:
+        - name: keyId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppKeyScopesPatchDto"
+      responses:
+        "200":
+          description: The key's full scope list after the change.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Scope"
+        "400":
+          description: An unknown scope, or `admin`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No unrevoked key has this id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /admin/keys/{keyId}:
+    delete:
+      summary: Revoke an App key
+      description: |
+        Requires: `admin`, with a session
+
+        The key gets 401 from its next request. Revoking twice keeps the first time.
+      operationId: revokeAppKey
+      x-required-scope: admin
+      tags:
+        - Admin – App keys
+      security:
+        - session: []
+      parameters:
+        - name: keyId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Revoked.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: No key has this id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   # Event Group Endpoints
   /api/v1/eventGroup:
     get:
       summary: Get all event groups
+      description: "Requires: `events:read`"
       operationId: getEventGroups
+      x-required-scope: events:read
       tags:
         - Event Groups (v1)
       responses:
@@ -152,9 +518,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       summary: Create a new event group
+      description: "Requires: `events:write`"
       operationId: createEventGroup
+      x-required-scope: events:write
       tags:
         - Event Groups (v1)
       requestBody:
@@ -199,10 +573,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/eventGroup/{eventGroupId}:
     get:
       summary: Get an event group by ID
+      description: "Requires: `events:read`"
       operationId: getEventGroupById
+      x-required-scope: events:read
       tags:
         - Event Groups (v1)
       parameters:
@@ -231,9 +613,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     patch:
       summary: Patch an event group's data
+      description: "Requires: `events:write`"
       operationId: patchEventGroup
+      x-required-scope: events:write
       tags:
         - Event Groups (v1)
       parameters:
@@ -275,10 +665,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/eventGroup/{eventGroupId}/events:
     get:
       summary: Get an event group with all events included
+      description: "Requires: `events:read`"
       operationId: getEventsInEventGroup
+      x-required-scope: events:read
       tags:
         - Event Groups (v1)
       parameters:
@@ -305,9 +703,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       summary: Add an event to an event group
+      description: "Requires: `events:write`"
       operationId: addEventToEventGroup
+      x-required-scope: events:write
       tags:
         - Event Groups (v1)
       parameters:
@@ -341,10 +747,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/eventGroup/{eventGroupId}/events/{eventId}:
     delete:
       summary: Remove an event from an event group
+      description: "Requires: `events:write`"
       operationId: removeEventFromEventGroup
+      x-required-scope: events:write
       tags:
         - Event Groups (v1)
       parameters:
@@ -371,6 +785,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   # Event Endpoints
   /api/v1/event:
@@ -378,8 +798,12 @@ paths:
       tags:
         - Events (v1)
       summary: Get all events
-      description: Fetch a list of all events.
+      description: |
+        Requires: `events:read`
+
+        Fetch a list of all events.
       operationId: getEvents
+      x-required-scope: events:read
       parameters:
         - in: query
           name: name
@@ -410,13 +834,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       tags:
         - Events (v1)
       summary: Create a new event.
       description: |
+        Requires: `events:write`
+
         Registers an event with Dennys, and optionally assign it to an event group
       operationId: addEvent
+      x-required-scope: events:write
       requestBody:
         description: Event specification
         content:
@@ -449,13 +882,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/event/{eventId}:
     get:
       tags:
         - Events (v1)
       summary: Get an event by ID.
-      description: Returns a single event with the associated teams.
+      description: |
+        Requires: `events:read`
+
+        Returns a single event with the associated teams.
       operationId: getEventById
+      x-required-scope: events:read
       parameters:
         - name: eventId
           in: path
@@ -489,10 +932,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     patch:
       tags:
         - Events (v1)
       summary: Patch an event's data
+      description: "Requires: `events:write`"
       parameters:
         - name: eventId
           in: path
@@ -502,6 +952,7 @@ paths:
             type: integer
             format: int64
       operationId: patchEvent
+      x-required-scope: events:write
       requestBody:
         required: true
         description: Patch existing event.
@@ -534,10 +985,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/event/{eventId}/teams:
     get:
       summary: Get an event with all teams included
+      description: "Requires: `events:read`"
       operationId: getTeamsInEvent
+      x-required-scope: events:read
       tags:
         - Events (v1)
       parameters:
@@ -568,9 +1027,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       summary: Link a team to an event
+      description: "Requires: `events:write`"
       operationId: addTeamToEvent
+      x-required-scope: events:write
       tags:
         - Events (v1)
       parameters:
@@ -609,10 +1076,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/event/{eventId}/teams/{teamId}:
     delete:
       summary: Remove a team from an event
+      description: "Requires: `events:write`"
       operationId: removeTeamFromEvent
+      x-required-scope: events:write
       tags:
         - Events (v1)
       parameters:
@@ -639,12 +1114,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   # Series Endpoints
   /api/v1/event/{eventId}/series:
     get:
       summary: Get all the series of an event
+      description: "Requires: `events:read`"
       operationId: getSeriesInEvent
+      x-required-scope: events:read
       tags:
         - Series (v1)
       parameters:
@@ -667,9 +1150,8 @@ paths:
         - in: query
           name: stage
           schema:
-            type: string
-            example: REGULAR_SEASON
-          description: Filter only series in this event stage.
+            $ref: "#/components/schemas/EventStage"
+          description: Filter only series in this event stage. Omitting it returns series in every stage.
         - in: query
           name: status
           schema:
@@ -696,9 +1178,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       summary: Create a series for an event.
+      description: "Requires: `events:write`"
       operationId: addSeriesToEvent
+      x-required-scope: events:write
       tags:
         - Series (v1)
       parameters:
@@ -760,10 +1250,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/event/{eventId}/series/{seriesId}:
     delete:
       summary: Remove a series from an event
+      description: "Requires: `events:write`"
       operationId: removeSeriesFromEvent
+      x-required-scope: events:write
       tags:
         - Series (v1)
       parameters:
@@ -805,15 +1301,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/series/{seriesId}:
     get:
       summary: Get a series with its tournament codes and games
       description: |
+        Requires: `series:read`
+
         The status view for a single series. Clients render their status line
         from this, and read `lastCodeIssuedAt` / `lastGameAt` to detect a game
         that was played but never reported.
       operationId: getSeries
+      x-required-scope: series:read
       tags:
         - Series (v1)
       parameters:
@@ -841,9 +1344,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     patch:
       summary: Set a series' status and result
       description: |
+        Requires: `series:write`
+
         Sets the status by hand, and for `COMPLETE` the result.
 
         - A winner records the result. With no games played, that is a forfeit.
@@ -854,6 +1365,7 @@ paths:
 
         A complete series can be patched again to correct its result.
       operationId: patchSeries
+      x-required-scope: series:write
       tags:
         - Series (v1)
       parameters:
@@ -897,11 +1409,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/series/{seriesId}/game:
     post:
       summary: Issue a tournament code for a series
       description: |
+        Requires: `codes:write`
+
         Issues a Riot tournament code for the series' current game.
 
         Idempotent by default: if a code has already been issued since the
@@ -929,6 +1447,7 @@ paths:
         replacement for a bum code spends the second of the two, and the next
         step after that is a custom game.
       operationId: createGame
+      x-required-scope: codes:write
       tags:
         - Series (v1)
       parameters:
@@ -1022,11 +1541,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/series/{seriesId}/results:
     post:
       summary: Report the result of a game
       description: |
+        Requires: `results:write`
+
         The single result-reporting entry point, used by both self-serve and
         staff. Records the reported winner; Riot is never called. Recording a
         result triggers the automatic completion check: if one team has more
@@ -1039,6 +1564,7 @@ paths:
         A report on a `COMPLETE` or `CANCELLED` series, including a double
         loss, records the game and leaves the series' status and result alone.
       operationId: reportSeriesResult
+      x-required-scope: results:write
       tags:
         - Series (v1)
       parameters:
@@ -1093,11 +1619,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/series/{seriesId}/refresh:
     post:
       summary: Re-check Riot for one tournament code
       description: |
+        Requires: `series:write`
+
         Asks Riot about a single tournament code and records the game if one is
         found, updating the series' `games` array. Denny's already polls Riot
         for open codes every few minutes; use this to check one now instead of
@@ -1115,6 +1647,7 @@ paths:
 
         Recording a game triggers the usual completion check.
       operationId: refreshSeriesFromCode
+      x-required-scope: series:write
       tags:
         - Series (v1)
       parameters:
@@ -1176,11 +1709,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/games/{gameId}/match:
     get:
       summary: Get a game's Riot match data
       description: |
+        Requires: `series:read`
+
         Riot's match-v5 payload for the game, as stored. Riot never changes a
         finished match, so the response is sent with
         `Cache-Control: private, max-age=31536000, immutable`.
@@ -1188,6 +1727,7 @@ paths:
         Use it for data the parsed stats don't cover yet (items, runes, objective
         timing) and for debugging ingest. For a box score, use `/games/{gameId}/stats`.
       operationId: getGameMatch
+      x-required-scope: series:read
       tags:
         - Games (v1)
       parameters:
@@ -1216,17 +1756,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/games/{gameId}/timeline:
     get:
       summary: Get a game's Riot timeline
       description: |
+        Requires: `series:read`
+
         Riot's match-v5 timeline for the game, as stored. Sent with
         `Cache-Control: private, max-age=31536000, immutable`.
 
         Use it for anything minute by minute, such as gold graphs and kill maps. It
         can be missing for a game whose match data was stored without one (404).
       operationId: getGameTimeline
+      x-required-scope: series:read
       tags:
         - Games (v1)
       parameters:
@@ -1255,11 +1804,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/games/{gameId}/stats:
     get:
       summary: Get a game's box score
       description: |
+        Requires: `series:read`
+
         One row per player and one per side, from the `player_game_stats_v1`
         and `team_game_stats_v1` views. `teamId` and `playerId` can fill in
         later (a result recorded, a Riot account linked), so the response is
@@ -1268,6 +1825,7 @@ paths:
         Use it for a match page or a post-game summary. For one game, prefer it over
         filtering `/stats/player-games` or `/stats/team-games`.
       operationId: getGameStats
+      x-required-scope: series:read
       tags:
         - Games (v1)
       parameters:
@@ -1295,11 +1853,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/stream:
     get:
       summary: Live update stream
       description: |
+        Requires: `series:read`
+
         Server-sent events that say what changed, so clients refetch through the
         normal GETs instead of polling. Events carry ids only.
 
@@ -1317,6 +1883,7 @@ paths:
            `/games/{gameId}/stats` and any leaderboards on screen.
         3. After a reconnect, refetch, since events sent while disconnected are lost.
       operationId: getStream
+      x-required-scope: series:read
       tags:
         - Series (v1)
       responses:
@@ -1334,11 +1901,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/stats/player-games:
     get:
       summary: List player rows across games
       description: |
+        Requires: `stats:read`
+
         One row per player per game from `player_game_stats_v1`, newest game
         first. Every filter is optional and they combine.
 
@@ -1346,6 +1919,7 @@ paths:
         exports. Unlike `/stats/players`, it returns Riot accounts not linked to a
         player, by `puuid` and Riot ID. For totals, use the aggregate endpoints.
       operationId: getPlayerGames
+      x-required-scope: stats:read
       tags:
         - Stats (v1)
       parameters:
@@ -1393,17 +1967,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/stats/team-games:
     get:
       summary: List team rows across games
       description: |
+        Requires: `stats:read`
+
         One row per side per game from `team_game_stats_v1`, newest game
         first. Every filter is optional and they combine.
 
         Use it for a team's game log and head-to-head scouting. For totals, use
         `/stats/teams`. For a team's record, use `/stats/records`.
       operationId: getTeamGames
+      x-required-scope: stats:read
       tags:
         - Stats (v1)
       parameters:
@@ -1446,11 +2029,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/stats/players:
     get:
       summary: Player totals, averages and series records
       description: |
+        Requires: `stats:read`
+
         Totals and per-game averages for each registered player, grouped on read over
         `player_game_stats_v1`. No filter means all time; `sort` plus `limit` makes a leaderboard.
         
@@ -1463,6 +2054,7 @@ paths:
         `minGames`, or small samples rank first. Riot accounts not linked to a player
         are left out, so look for them in `/stats/player-games`.
       operationId: getPlayerAggregates
+      x-required-scope: stats:read
       tags:
         - Stats (v1)
       parameters:
@@ -1521,11 +2113,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/stats/teams:
     get:
       summary: Team totals and averages
       description: |
+        Requires: `stats:read`
+
         Totals and per-game averages for each team, grouped on read over `team_game_stats_v1`.
         `playerId` keeps the games that player played, on their side. Until #259 merges duplicate
         team rows, a team spanning events is listed once per event.
@@ -1534,6 +2134,7 @@ paths:
         only games with Riot match data, so use `/stats/records` for a team's record.
         Pair a per-game sort with `minGames`.
       operationId: getTeamAggregates
+      x-required-scope: stats:read
       tags:
         - Stats (v1)
       parameters:
@@ -1588,11 +2189,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/stats/records:
     get:
       summary: Team series and game records
       description: |
+        Requires: `stats:read`
+
         Series W-L and game W-L per team from recorded results, so forfeits and games without
         Riot match data count. Only `COMPLETE` series count toward series W-L, and a double loss
         is a loss for both teams. Counts add up across stages and events. Sorted by series won,
@@ -1602,6 +2211,7 @@ paths:
         Use it for standings, seeding and a team's record. It's the only stats
         endpoint that counts forfeits, double losses and games without Riot match data.
       operationId: getTeamRecords
+      x-required-scope: stats:read
       tags:
         - Stats (v1)
       parameters:
@@ -1638,11 +2248,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/stats/champions:
     get:
       summary: Champion picks, wins, bans and averages
       description: |
+        Requires: `stats:read`
+
         Picks, wins and per-pick averages from player rows, and bans from team rows, per
         champion. A champion that was only banned has 0 picks and no name. `teamId` and
         `playerId` count that side's bans.
@@ -1650,6 +2268,7 @@ paths:
         Use it for pick/ban tables and champion win rates. Pair a per-pick sort with
         `minPicks`, and `minPicks=1` leaves out champions that were only banned.
       operationId: getChampionAggregates
+      x-required-scope: stats:read
       tags:
         - Stats (v1)
       parameters:
@@ -1708,11 +2327,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/team:
     get:
       summary: Get all teams
+      description: "Requires: `teams:read`"
       operationId: getTeams
+      x-required-scope: teams:read
       tags:
         - Teams (v1)
       parameters:
@@ -1736,9 +2363,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       summary: Create a new team
+      description: "Requires: `teams:write`"
       operationId: addTeam
+      x-required-scope: teams:write
       tags:
         - Teams (v1)
       requestBody:
@@ -1767,10 +2402,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/team/{teamId}:
     get:
       summary: Get a team by ID
+      description: "Requires: `teams:read`"
       operationId: getTeamById
+      x-required-scope: teams:read
       tags:
         - Teams (v1)
       parameters:
@@ -1795,9 +2438,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     patch:
       summary: Patch a team's data.
+      description: "Requires: `teams:write`"
       operationId: patchTeam
+      x-required-scope: teams:write
       tags:
         - Teams (v1)
       parameters:
@@ -1835,10 +2486,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/team/{teamId}/players:
     get:
       summary: Get a team with all the players included
+      description: "Requires: `teams:read`"
       operationId: getPlayersOnTeam
+      x-required-scope: teams:read
       tags:
         - Teams (v1)
       parameters:
@@ -1865,9 +2524,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       summary: Add a player to a team
+      description: "Requires: `teams:write`"
       operationId: addPlayerToTeam
+      x-required-scope: teams:write
       tags:
         - Teams (v1)
       parameters:
@@ -1902,10 +2569,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/team/{teamId}/players/{playerId}:
     delete:
       summary: Remove a player from a team
+      description: "Requires: `teams:write`"
       operationId: removePlayerFromTeam
+      x-required-scope: teams:write
       tags:
         - Teams (v1)
       parameters:
@@ -1928,12 +2603,20 @@ paths:
                 $ref: "#/components/schemas/TeamWithPlayersDto"
         "404":
           description: Team or player not found
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   # Player Endpoints
   /api/v1/player:
     get:
       summary: Get all players
+      description: "Requires: `players:read`"
       operationId: getPlayers
+      x-required-scope: players:read
       tags:
         - Players (v1)
       responses:
@@ -1951,9 +2634,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       summary: Create a new player
+      description: "Requires: `players:write`"
       operationId: addPlayer
+      x-required-scope: players:write
       tags:
         - Players (v1)
       requestBody:
@@ -1981,10 +2672,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/player/{playerId}:
     get:
       summary: Get player by ID
+      description: "Requires: `players:read`"
       operationId: getPlayerById
+      x-required-scope: players:read
       tags:
         - Players (v1)
       parameters:
@@ -2009,9 +2708,17 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     patch:
       summary: Patch a player's data
+      description: "Requires: `players:write`"
       operationId: patchPlayer
+      x-required-scope: players:write
       tags:
         - Players (v1)
       parameters:
@@ -2049,11 +2756,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/v1/player/{playerId}/teams:
     get:
       summary: Get player by ID with teams
+      description: "Requires: `players:read`"
       operationId: getPlayerByIdWithTeams
+      x-required-scope: players:read
       tags:
         - Players (v1)
       parameters:
@@ -2078,10 +2793,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/player/{playerId}/accounts:
     post:
       summary: Link a Riot account to a player
+      description: "Requires: `players:write`"
       operationId: linkAccountToPlayer
+      x-required-scope: players:write
       tags:
         - Players (v1)
       parameters:
@@ -2112,10 +2835,18 @@ paths:
           description: Riot account already assigned to another player
         default:
           description: Unexpected error
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/player/{playerId}/accounts/{accountId}:
     delete:
       summary: Remove a Riot account from a player
+      description: "Requires: `players:write`"
       operationId: removeAccountFromPlayer
+      x-required-scope: players:write
       tags:
         - Players (v1)
       parameters:
@@ -2146,12 +2877,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   # Account Endpoints
   /api/v1/account:
     get:
       summary: Get all Riot accounts
+      description: "Requires: `players:read`"
       operationId: getAllRiotAccounts
+      x-required-scope: players:read
       tags:
         - Accounts (v1)
       responses:
@@ -2165,9 +2904,17 @@ paths:
                   $ref: "#/components/schemas/RiotAccountDto"
         default:
           description: Unexpected error
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       summary: Create a new Riot account
+      description: "Requires: `players:write`"
       operationId: createRiotAccountDto
+      x-required-scope: players:write
       tags:
         - Accounts (v1)
       requestBody:
@@ -2196,10 +2943,18 @@ paths:
           description: Riot account already exists
         default:
           description: Unexpected error
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/account/{accountId}:
     get:
       summary: Get Riot account by ID
+      description: "Requires: `players:read`"
       operationId: getRiotAccountDtoById
+      x-required-scope: players:read
       tags:
         - Accounts (v1)
       parameters:
@@ -2220,6 +2975,12 @@ paths:
           description: Riot account not found
         default:
           description: Unexpected error
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
 components:
   parameters:
@@ -2273,8 +3034,24 @@ components:
   responses:
     Unauthorized:
       description: |
-        No valid session cookie or bearer token was supplied. Applies to every
-        operation under `/api/v1`.
+        No credential, or a session or key that is wrong, expired or revoked. Past 30
+        of these a minute from one address, the answer is 429 instead.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Forbidden:
+      description: The credential is valid but lacks the scope this operation requires.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TooManyRequests:
+      description: Rate limited. Retry after the number of seconds in `Retry-After`.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
       content:
         application/json:
           schema:
@@ -2288,13 +3065,15 @@ components:
             $ref: "#/components/schemas/Error"
 
   securitySchemes:
-    cookieAuth:
-      type: apiKey
-      in: cookie
-      name: user-session
-    bearerAuth:
+    appKey:
       type: http
       scheme: bearer
+      description: "Paste your `dny_…` key."
+    session:
+      type: apiKey
+      in: cookie
+      name: dennys_session
+      description: "Set by `POST /auth/login`."
   schemas:
     # Enums
     EventStatus:
@@ -2332,25 +3111,160 @@ components:
           type: string
           example: changeit
 
-    CreateTokenDto:
+    Scope:
+      type: string
+      enum: [events:read, events:write, teams:read, teams:write, players:read, players:write, series:read, series:write, stats:read, codes:write, results:write, admin]
+    Role:
+      type: string
+      enum: [ADMIN, ORGANIZER]
+    MeDto:
       type: object
-      required:
-        - name
-        - expiresAt
-        - scopes
+      required: [id, username, roles, scopes]
       properties:
+        id:
+          type: integer
+        username:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/Role"
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scope"
+    ChangePasswordDto:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
+          maxLength: 128
+    UserDto:
+      type: object
+      required: [id, username, roles, isActive]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/Role"
+        isActive:
+          type: boolean
+    NewUserDto:
+      type: object
+      required: [username, password, roles]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+        roles:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Role"
+    PatchUserDto:
+      type: object
+      properties:
+        roles:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Role"
+        isActive:
+          type: boolean
+    SetPasswordDto:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    AppKeyDto:
+      type: object
+      required: [id, name, owner, scopes, rateLimitPerMin, firstParty, createdAt]
+      properties:
+        id:
+          type: integer
         name:
           type: string
-          example: todd-bot
+          example: todd
+        owner:
+          type: string
+          description: A contact for the App.
+          example: "discord:todd"
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scope"
+        rateLimitPerMin:
+          type: integer
+          example: 60
+        firstParty:
+          type: boolean
+          description: First-party keys skip the App bulkhead.
+        createdAt:
+          type: string
+          format: date-time
         expiresAt:
           type: string
           format: date-time
-          example: "2027-01-01T00:00:00.000Z"
-        scopes:
+          nullable: true
+    IssuedAppKeyDto:
+      allOf:
+        - $ref: "#/components/schemas/AppKeyDto"
+        - type: object
+          required: [key]
+          properties:
+            key:
+              type: string
+              description: The plaintext key. It is shown only here.
+              example: dny_Hj2c0X9q...
+    NewAppKeyDto:
+      type: object
+      required: [name, owner]
+      properties:
+        name:
           type: string
-          description: Colon-delimited scope list.
-          example: 'user:admin'
-
+        owner:
+          type: string
+        scopes:
+          type: array
+          description: Defaults to every `*:read` scope. `admin` can't be granted.
+          items:
+            $ref: "#/components/schemas/Scope"
+        rateLimitPerMin:
+          type: integer
+          minimum: 1
+          default: 60
+        firstParty:
+          type: boolean
+          default: false
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+    AppKeyScopesPatchDto:
+      type: object
+      properties:
+        add:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scope"
+        remove:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scope"
 
     # Game Schemas
     TournamentCodeDto:
@@ -3376,8 +4290,7 @@ components:
           type: integer
           example: 3
         stage:
-          type: string
-          example: REGULAR_SEASON
+          $ref: "#/components/schemas/EventStage"
 
     # Player Schemas
     NewPlayerDto:
@@ -3741,5 +4654,5 @@ components:
         - message
 
 security:
-  - cookieAuth: [ ]
-  - bearerAuth: [ ]
+  - appKey: [ ]
+  - session: [ ]
