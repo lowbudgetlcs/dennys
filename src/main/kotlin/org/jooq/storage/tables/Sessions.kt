@@ -5,7 +5,6 @@ package org.jooq.storage.tables
 
 
 import java.time.Instant
-import java.util.UUID
 
 import kotlin.collections.Collection
 import kotlin.collections.List
@@ -13,6 +12,7 @@ import kotlin.collections.List
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
+import org.jooq.Index
 import org.jooq.InverseForeignKey
 import org.jooq.Name
 import org.jooq.Path
@@ -32,6 +32,7 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.indexes.SESSIONS_USER_ID_IDX
 import org.jooq.storage.keys.SESSIONS_PKEY
 import org.jooq.storage.keys.SESSIONS__SESSIONS_USER_ID_FKEY
 import org.jooq.storage.tables.Users.UsersPath
@@ -76,14 +77,14 @@ open class Sessions(
     override fun getRecordType(): Class<SessionsRecord> = SessionsRecord::class.java
 
     /**
-     * The column <code>dennys.sessions.id</code>.
+     * The column <code>dennys.sessions.token_hash</code>.
      */
-    val ID: TableField<SessionsRecord, UUID?> = createField(DSL.name("id"), SQLDataType.UUID.nullable(false), this, "")
+    val TOKEN_HASH: TableField<SessionsRecord, String?> = createField(DSL.name("token_hash"), SQLDataType.CLOB.nullable(false), this, "")
 
     /**
      * The column <code>dennys.sessions.user_id</code>.
      */
-    val USER_ID: TableField<SessionsRecord, Int?> = createField(DSL.name("user_id"), SQLDataType.INTEGER, this, "")
+    val USER_ID: TableField<SessionsRecord, Int?> = createField(DSL.name("user_id"), SQLDataType.INTEGER.nullable(false), this, "")
 
     /**
      * The column <code>dennys.sessions.expires_at</code>.
@@ -122,6 +123,7 @@ open class Sessions(
         override fun `as`(alias: Table<*>): SessionsPath = SessionsPath(alias.qualifiedName, this)
     }
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
+    override fun getIndexes(): List<Index> = listOf(SESSIONS_USER_ID_IDX)
     override fun getPrimaryKey(): UniqueKey<SessionsRecord> = SESSIONS_PKEY
     override fun getReferences(): List<ForeignKey<SessionsRecord, *>> = listOf(SESSIONS__SESSIONS_USER_ID_FKEY)
 

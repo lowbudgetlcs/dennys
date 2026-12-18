@@ -36,6 +36,17 @@ class UserRepostitory(
         return insertedId?.toUserId()?.let(::getById)
     }
 
+    override fun updatePassword(
+        id: UserId,
+        passwordHash: String,
+    ) {
+        dsl
+            .update(USERS)
+            .set(USERS.PASSWORD_HASH, passwordHash)
+            .where(USERS.ID.eq(id.value))
+            .execute()
+    }
+
     private fun selectUsers() =
         dsl
             .select(

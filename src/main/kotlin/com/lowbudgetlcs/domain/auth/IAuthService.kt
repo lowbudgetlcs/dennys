@@ -1,27 +1,29 @@
 package com.lowbudgetlcs.domain.auth
 
-import com.lowbudgetlcs.domain.auth.models.FreshAccessToken
-import com.lowbudgetlcs.domain.auth.models.NewAccessToken
-import com.lowbudgetlcs.domain.auth.models.Session
 import com.lowbudgetlcs.domain.user.models.User
+import com.lowbudgetlcs.domain.user.models.types.UserId
 import com.lowbudgetlcs.domain.user.models.types.Username
 import com.sksamuel.hoplite.Masked
 
 interface IAuthService {
-    suspend fun authenticate(
+    /** Starts a session and returns its token, the only time the raw value exists outside the cookie. */
+    suspend fun login(
         username: Username,
         password: Masked,
-    ): User
+    ): String
 
     suspend fun authenticate(token: String): User
 
-    fun createSession(user: User): Session
+    /** The session's active user. Renews the session's expiry while it's in use. */
+    suspend fun validateSession(token: String): User
 
-    fun clearSession(session: Session)
+    suspend fun logout(token: String)
 
-    fun validateSession(session: Session): User
-
-    suspend fun createAccessToken(newToken: NewAccessToken): FreshAccessToken
-
-    fun cleanupExpiredSessions()
+    /** Changes the password and signs out every other session of the user; [sessionToken] stays signed in. */
+    suspend fun changePassword(
+        userId: UserId,
+        sessionToken: String,
+        currentPassword: Masked,
+        newPassword: Masked,
+    )
 }

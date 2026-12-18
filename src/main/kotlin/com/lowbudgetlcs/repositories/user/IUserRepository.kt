@@ -13,4 +13,9 @@ interface IUserRepository {
     fun getByUsername(username: Username): User?
 
     fun insert(newUser: NewUser): User?
+
+    fun updatePassword(
+        id: UserId,
+        passwordHash: String,
+    )
 }
