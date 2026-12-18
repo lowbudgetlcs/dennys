@@ -48,9 +48,13 @@ suspend fun currentPrincipal(
     authService: IAuthService,
     appKeyService: IAppKeyService,
 ): ApiPrincipal? =
+    // Each checked on its own, so a dead cookie doesn't hide a valid key, as in the providers.
+    nullIfUnauthorized { call.sessions.get<String>()?.let { authService.validateSession(it).toPrincipal() } }
+        ?: nullIfUnauthorized { call.bearerToken()?.let { appKeyService.authenticate(it).toPrincipal() } }
+
+private inline fun <T> nullIfUnauthorized(block: () -> T?): T? =
     try {
-        call.sessions.get<String>()?.let { authService.validateSession(it).toPrincipal() }
-            ?: call.bearerToken()?.let { appKeyService.authenticate(it).toPrincipal() }
+        block()
     } catch (_: UnauthorizedException) {
         null
     }

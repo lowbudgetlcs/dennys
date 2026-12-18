@@ -1,6 +1,7 @@
 package routes
 
 import com.lowbudgetlcs.api.currentPrincipal
+import com.lowbudgetlcs.api.openApiRoutes
 import com.lowbudgetlcs.api.setupAuth
 import com.lowbudgetlcs.api.setupSessions
 import com.lowbudgetlcs.api.setupStatusPages
@@ -20,6 +21,7 @@ import com.lowbudgetlcs.hashing.Sha256Hasher
 import com.sksamuel.hoplite.Masked
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
@@ -83,6 +85,7 @@ class CredentialRecheckTest :
                     setupAuth()
                     setupSessions()
                     routing {
+                        openApiRoutes()
                         authenticate("auth-session", "auth-token") {
                             // The provider has already accepted the call; the credential dies before the recheck.
                             get("/recheck") {
@@ -112,6 +115,18 @@ class CredentialRecheckTest :
                 asSession().status shouldBe HttpStatusCode.Unauthorized
 
                 asKey().bodyAsText() shouldBe "true"
+                val staleCookieWithKey =
+                    client.get("/recheck") {
+                        header(HttpHeaders.Cookie, "dennys_session=stale")
+                        header(HttpHeaders.Authorization, "Bearer ${key.key}")
+                    }
+                staleCookieWithKey.bodyAsText() shouldBe "true"
+                val docs =
+                    client.get("/openapi.yaml") {
+                        header(HttpHeaders.Cookie, "dennys_session=stale")
+                        header(HttpHeaders.Authorization, "Bearer ${key.key}")
+                    }
+                docs.bodyAsText() shouldContain "/api/v1/team"
                 asKey("revoke").bodyAsText() shouldBe "false"
                 asKey().status shouldBe HttpStatusCode.Unauthorized
             }
