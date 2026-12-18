@@ -1,15 +1,26 @@
 package com.lowbudgetlcs.repositories.session
 
-import com.lowbudgetlcs.domain.auth.models.NewSession
 import com.lowbudgetlcs.domain.auth.models.Session
-import com.lowbudgetlcs.domain.auth.models.types.SessionId
+import com.lowbudgetlcs.domain.user.models.types.UserId
+import java.time.Instant
 
 interface ISessionRepository {
-    fun getAll(): List<Session>
+    fun get(tokenHash: String): Session?
 
-    fun getById(id: SessionId): Session?
+    fun insert(session: Session)
 
-    fun insert(newSession: NewSession): Session?
+    fun renew(
+        tokenHash: String,
+        expiresAt: Instant,
+    )
 
-    fun delete(id: SessionId)
+    fun delete(tokenHash: String)
+
+    /** Deletes every session of [userId] except [keepTokenHash], when given. */
+    fun deleteForUser(
+        userId: UserId,
+        keepTokenHash: String? = null,
+    )
+
+    fun deleteExpired()
 }
