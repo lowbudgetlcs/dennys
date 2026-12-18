@@ -4,22 +4,22 @@ import com.lowbudgetlcs.config.CookieConfig
 import com.lowbudgetlcs.config.LoggingConfig
 import com.lowbudgetlcs.config.RiotConfig
 import com.lowbudgetlcs.config.modules.gatewayModule
-import com.lowbudgetlcs.config.modules.hashingModule
 import com.lowbudgetlcs.config.modules.httpClientModule
 import com.lowbudgetlcs.config.modules.repositoryModule
 import com.lowbudgetlcs.config.modules.serviceModule
 import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.user.models.NewUser
 import com.lowbudgetlcs.domain.user.models.toUsername
-import com.lowbudgetlcs.hashing.Argon2Hasher
+import com.lowbudgetlcs.hashing.IHasher
+import com.lowbudgetlcs.hashing.Sha256Hasher
 import com.lowbudgetlcs.repositories.user.UserRepostitory
 import com.lowbudgetlcs.serve
 import io.kotest.assertions.withClue
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
+import io.kotest.matchers.comparables.shouldBeBetween
 import io.kotest.matchers.ints.shouldBeGreaterThan
-import io.kotest.matchers.longs.shouldBeBetween
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -56,6 +56,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.jooq.DSLContext
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.koin.ktor.plugin.KoinIsolated
 import org.testcontainers.postgresql.PostgreSQLContainer
@@ -77,7 +78,10 @@ class AuthEndToEndTest :
         // Enough connections for the bulkhead's 15 permits to block on a lock while others still get through.
         val ds = install(JdbcDatabaseContainerSpecExtension(postgres)) { maximumPoolSize = 30 }
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
-        val passwordHash by lazy { runBlocking { Argon2Hasher().hash(PASSWORD) } }
+        // Argon2 calibrates for a second per app and per hash; PasswordHashingTest covers it, so a fast stand-in keeps
+        // this suite inside the test timeout on CI runners.
+        val passwords = Sha256Hasher()
+        val passwordHash = runBlocking { passwords.hash(PASSWORD) }
         val names = AtomicInteger()
 
         fun newUser(role: Role): String {
@@ -95,12 +99,13 @@ class AuthEndToEndTest :
                             single { RiotConfig(key = "stub", usestubs = true, providerid = 1) }
                             single { CookieConfig(secure = false) }
                             single { LoggingConfig(cid = "X-Request-Id") }
+                            single<IHasher>(named("argon2")) { passwords }
+                            single<IHasher>(named("sha256")) { Sha256Hasher() }
                         },
                         serviceModule,
                         repositoryModule,
                         gatewayModule,
                         httpClientModule,
-                        hashingModule,
                     )
                 }
                 lateinit var server: Application
