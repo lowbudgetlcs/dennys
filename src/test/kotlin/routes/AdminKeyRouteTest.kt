@@ -11,6 +11,7 @@ import com.lowbudgetlcs.domain.auth.models.AppKey
 import com.lowbudgetlcs.domain.auth.models.NewAppKey
 import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.auth.models.Scope
+import com.lowbudgetlcs.domain.user.IUserService
 import com.lowbudgetlcs.domain.user.models.types.UserId
 import com.lowbudgetlcs.hashing.Sha256Hasher
 import com.lowbudgetlcs.repositories.appkeys.IAppKeyRepository
@@ -37,6 +38,7 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.mockk.mockk
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonObject
@@ -85,11 +87,19 @@ private val organizer = UserPrincipal(2, "organizer", setOf(Role.ORGANIZER))
 private val appKey = KeyPrincipal(9, "app", Scope.READS, 60, false)
 
 /** Sessions and keys come from test headers, so a call can present either credential. */
-private fun adminTest(
-    service: IAppKeyService = AppKeyService(InMemoryAppKeys(), Sha256Hasher()),
+fun adminTest(
+    keys: IAppKeyService = AppKeyService(InMemoryAppKeys(), Sha256Hasher()),
+    users: IUserService = mockk(),
     block: suspend ApplicationTestBuilder.() -> Unit,
 ) = testApplication {
-    install(KoinIsolated) { modules(module { single { service } }) }
+    install(KoinIsolated) {
+        modules(
+            module {
+                single { keys }
+                single { users }
+            },
+        )
+    }
     install(ContentNegotiation) { json() }
     application {
         setupStatusPages()
@@ -120,9 +130,9 @@ private fun adminTest(
     block()
 }
 
-private fun HttpRequestBuilder.asAdmin() = header("X-Test-Session", "admin")
+fun HttpRequestBuilder.asAdmin() = header("X-Test-Session", "admin")
 
-private fun HttpRequestBuilder.jsonBody(body: String) {
+fun HttpRequestBuilder.jsonBody(body: String) {
     contentType(ContentType.Application.Json)
     setBody(body)
 }
