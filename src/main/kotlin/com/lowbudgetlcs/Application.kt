@@ -84,6 +84,17 @@ fun Application.module() {
         )
     }
 
+    get<AppConfig>().admin?.let { seed ->
+        runBlocking { get<IUserService>().seedAdmin(seed.username.toUsername(), seed.password) }
+    }
+    serve()
+    // The tournament stub has no games-by-code, so there is nothing to poll.
+    if (!get<RiotConfig>().usestubs) startRiotPolling()
+    logger.info("🍽️ Denny's is open! Ready to serve requests. 🚀")
+}
+
+/** JSON and every route. Needs the Koin modules [module] installs, or equivalents. */
+fun Application.serve() {
     install(ContentNegotiation) {
         json(
             Json {
@@ -96,11 +107,5 @@ fun Application.module() {
             },
         )
     }
-    get<AppConfig>().admin?.let { seed ->
-        runBlocking { get<IUserService>().seedAdmin(seed.username.toUsername(), seed.password) }
-    }
     routes()
-    // The tournament stub has no games-by-code, so there is nothing to poll.
-    if (!get<RiotConfig>().usestubs) startRiotPolling()
-    logger.info("🍽️ Denny's is open! Ready to serve requests. 🚀")
 }
