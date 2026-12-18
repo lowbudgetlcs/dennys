@@ -1,15 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="dark-mode">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dennys API</title>
-  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.26.1/swagger-ui.css">
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui.css">
+  <script>
+    // Dark unless the reader switched to light; swagger-ui styles dark mode from this class.
+    if (localStorage.getItem("dennys.theme") === "light") document.documentElement.classList.remove("dark-mode");
+  </script>
+  <style>
+    html.dark-mode body { background: #1b1b1b; }
+    #theme { position: fixed; top: 12px; right: 16px; z-index: 10; padding: 4px 10px; cursor: pointer; }
+  </style>
 </head>
 <body>
+<button id="theme" type="button">Toggle theme</button>
 <div id="swagger-ui"></div>
-<script src="https://unpkg.com/swagger-ui-dist@5.26.1/swagger-ui-bundle.js" crossorigin></script>
+<script src="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-bundle.js" crossorigin></script>
 <script>
+  document.getElementById("theme").addEventListener("click", () => {
+    const dark = document.documentElement.classList.toggle("dark-mode");
+    localStorage.setItem("dennys.theme", dark ? "dark" : "light");
+  });
+
   // The spec is filtered per viewer, so the page reloads whenever the credential changes.
   const KEY = "dennys.appKey";
   const reloadSoon = () => setTimeout(() => location.reload(), 400);

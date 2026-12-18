@@ -13,7 +13,7 @@ info:
     endpoints. Change your password with `POST /auth/password`.
 
     **Apps:** click **Authorize**, paste your `dny_…` key, and the page reloads with your
-    endpoints. Ask an Admin in Discord for a key.
+    endpoints. To get a key, apply for access with the form for your application.
 
     **From code:** send `Authorization: Bearer dny_…`. Keys are server-side secrets: never
     ship one in a browser or app bundle.
@@ -55,11 +55,11 @@ tags:
   - name: Admin – App keys
     description: Issue and manage App keys. Admins only, with a session.
   - name: Event Groups (v1)
-    description: Manage event groups
+    description: Seasons, each a group of events.
   - name: Events (v1)
-    description: Manage Event
+    description: Events in a season, with their teams and series.
   - name: Series (v1)
-    description: Create games inside of a series
+    description: Matchups between two teams, with their tournament codes and games.
   - name: Games (v1)
     description: |
       Riot match data and stats for a played game. `/match` and `/timeline` are Riot's
@@ -77,11 +77,11 @@ tags:
       must ignore fields they don't know. Renaming or removing one ships as a new view
       version and a new endpoint version, never as a change to these.
   - name: Teams (v1)
-    description: Manage teams
+    description: Teams and their rosters.
   - name: Players (v1)
-    description: Manage players
+    description: Players and their linked Riot accounts.
   - name: Accounts (v1)
-    description: Manage riot accounts
+    description: Riot accounts linked to players.
 
 paths:
   /auth/login:
@@ -1150,9 +1150,8 @@ paths:
         - in: query
           name: stage
           schema:
-            type: string
-            example: REGULAR_SEASON
-          description: Filter only series in this event stage.
+            $ref: "#/components/schemas/EventStage"
+          description: Filter only series in this event stage. Omitting it returns series in every stage.
         - in: query
           name: status
           schema:
@@ -4291,8 +4290,7 @@ components:
           type: integer
           example: 3
         stage:
-          type: string
-          example: REGULAR_SEASON
+          $ref: "#/components/schemas/EventStage"
 
     # Player Schemas
     NewPlayerDto:
