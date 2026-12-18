@@ -6,7 +6,6 @@ import com.lowbudgetlcs.domain.user.models.types.UserId
 import com.lowbudgetlcs.domain.user.models.types.Username
 import com.lowbudgetlcs.hashing.IHasher
 import com.lowbudgetlcs.repositories.session.ISessionRepository
-import com.lowbudgetlcs.repositories.tokens.IAccessTokenRepository
 import com.lowbudgetlcs.repositories.user.IUserRepository
 import com.sksamuel.hoplite.Masked
 import kotlinx.coroutines.CoroutineScope
@@ -28,7 +27,6 @@ private val RENEW_EVERY = 1.hours.toJavaDuration()
 class AuthService(
     private val sessionRepo: ISessionRepository,
     private val userRepo: IUserRepository,
-    private val tokenRepo: IAccessTokenRepository,
     private val passwordHasher: IHasher,
     private val tokenHasher: IHasher,
 ) : IAuthService {
@@ -50,12 +48,6 @@ class AuthService(
         sessionRepo.insert(Session(tokenHasher.hash(token), user.id, Instant.now() + SESSION_TTL))
         logger.debug("Started a session for '{}'.", user.username)
         return token
-    }
-
-    override suspend fun authenticate(token: String): User {
-        val pat = tokenRepo.getByTokenHash(tokenHasher.hash(token)) ?: throw UnauthorizedException("Invalid token.")
-        if (pat.expiresAt.isBefore(Instant.now())) throw UnauthorizedException("Token has expired.")
-        return userRepo.getById(pat.userId) ?: throw UnauthorizedException("Invalid token.")
     }
 
     override suspend fun validateSession(token: String): User {

@@ -47,7 +47,7 @@ private class AuthFixture(
             coEvery { verify(any(), any()) } answers { "hash:${firstArg<String>()}" == secondArg<String>() }
             coEvery { hash(any()) } answers { "hash:${firstArg<String>()}" }
         }
-    val service = AuthService(sessions, users, mockk(), passwords, sha)
+    val service = AuthService(sessions, users, passwords, sha)
 
     init {
         every { users.getByUsername(storedUser.username) } returns storedUser
