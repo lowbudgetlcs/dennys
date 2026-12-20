@@ -6,13 +6,11 @@ data class AppConfig(
     val riot: RiotConfig,
     val database: DatabaseConfig,
     val cookie: CookieConfig,
-    val cors: CorsConfig,
     val logging: LoggingConfig,
 )
 
 data class CookieConfig(
     val secure: Boolean,
-    val expiration: Long,
 )
 
 data class RiotConfig(
@@ -26,11 +24,6 @@ data class DatabaseConfig(
     val password: Masked,
 )
 
-data class CorsConfig(
-    val url: String? = null,
-    val scheme: String? = null,
-)
-
 data class LoggingConfig(
-    val cid: String
+    val cid: String,
 )

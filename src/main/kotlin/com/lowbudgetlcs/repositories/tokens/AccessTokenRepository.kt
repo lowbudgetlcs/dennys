@@ -1,7 +1,6 @@
 package com.lowbudgetlcs.repositories.tokens
 
 import com.lowbudgetlcs.domain.auth.models.AccessToken
-import com.lowbudgetlcs.domain.auth.models.NewAccessToken
 import com.lowbudgetlcs.domain.user.models.toUserId
 import org.jooq.DSLContext
 import org.jooq.Record
@@ -12,25 +11,6 @@ class AccessTokenRepository(
 ) : IAccessTokenRepository {
     override fun getByTokenHash(tokenHash: String): AccessToken? =
         selectAccessTokens().where(ACCESS_TOKENS.TOKEN_HASH.eq(tokenHash)).fetchOne(::rowToAccessToken)
-
-    override fun insert(
-        newToken: NewAccessToken,
-        tokenHash: String,
-    ): AccessToken? {
-        val tokenHash =
-            dsl
-                .insertInto(
-                    ACCESS_TOKENS,
-                ).set(ACCESS_TOKENS.TOKEN_HASH, tokenHash)
-                .set(ACCESS_TOKENS.NAME, newToken.name)
-                .set(ACCESS_TOKENS.EXPIRES_AT, newToken.expiresAt)
-                .set(ACCESS_TOKENS.SCOPES, newToken.scopes.joinToString(":"))
-                .set(ACCESS_TOKENS.USER_ID, newToken.userId.value)
-                .returning(ACCESS_TOKENS.TOKEN_HASH)
-                .fetchOne()
-                ?.get(ACCESS_TOKENS.TOKEN_HASH)
-        return tokenHash?.let(::getByTokenHash)
-    }
 
     private fun selectAccessTokens() =
         dsl

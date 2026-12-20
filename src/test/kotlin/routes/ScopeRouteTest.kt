@@ -30,7 +30,7 @@ import io.ktor.server.sse.SSE
 import io.ktor.server.testing.testApplication
 import io.mockk.mockk
 import org.koin.dsl.module
-import org.koin.ktor.plugin.Koin
+import org.koin.ktor.plugin.KoinIsolated
 
 class ScopeRouteTest :
     StringSpec({
@@ -61,7 +61,7 @@ class ScopeRouteTest :
             testApplication {
                 install(Resources)
                 install(SSE)
-                install(Koin) {
+                install(KoinIsolated) {
                     modules(
                         module {
                             single<IEventService> { mockk() }
