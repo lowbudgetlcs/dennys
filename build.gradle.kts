@@ -114,6 +114,9 @@ sourceSets {
     }
 }
 
+// The auth itests run the real server against a real database.
+configurations["itestImplementation"].extendsFrom(configurations.implementation.get())
+
 dependencies {
     implementation(libs.bundles.ktor.server)
     implementation(libs.bundles.ktor.server.plugins)
@@ -136,13 +139,8 @@ dependencies {
 
     // Integration Testing
     "itestImplementation"(libs.bundles.kotest.integration)
-    "itestImplementation"(libs.bundles.ktor.client)
-    "itestImplementation"(libs.bundles.ktor.client.plugins)
-    "itestImplementation"(libs.ktor.serialization.json)
-    "itestImplementation"(libs.bundles.database)
-    "itestImplementation"(libs.logback.core)
-    "itestImplementation"(libs.hoplite.core)
     "itestImplementation"(libs.argon2.impl)
+    "itestImplementation"(libs.ktor.server.test.host)
 
     // Unit Testing
     testImplementation(libs.bundles.kotest.unit)
