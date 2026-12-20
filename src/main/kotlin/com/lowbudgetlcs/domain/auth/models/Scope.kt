@@ -1,5 +1,7 @@
 package com.lowbudgetlcs.domain.auth.models
 
+import com.lowbudgetlcs.domain.InvalidRequestException
+
 enum class Scope(
     val value: String,
 ) {
@@ -22,6 +24,13 @@ enum class Scope(
         val WRITES: Set<Scope> = entries.filter { it.value.endsWith(":write") }.toSet()
 
         fun fromValue(value: String): Scope? = entries.firstOrNull { it.value == value }
+
+        /** Scopes an App key may hold: unknown names and `admin` are rejected. */
+        fun forAppKey(values: Collection<String>): Set<Scope> =
+            values.mapTo(mutableSetOf()) { value ->
+                fromValue(value)?.takeIf { it != ADMIN }
+                    ?: throw InvalidRequestException("'$value' is not a scope an App key can hold.")
+            }
     }
 }
 

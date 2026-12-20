@@ -4,7 +4,7 @@
 package org.jooq.storage.tables.references
 
 
-import org.jooq.storage.tables.AccessTokens
+import org.jooq.storage.tables.AppKeys
 import org.jooq.storage.tables.EventGroups
 import org.jooq.storage.tables.Events
 import org.jooq.storage.tables.GameResults
@@ -27,9 +27,9 @@ import org.jooq.storage.tables.Users
 
 
 /**
- * The table <code>dennys.access_tokens</code>.
+ * The table <code>dennys.app_keys</code>.
  */
-val ACCESS_TOKENS: AccessTokens = AccessTokens.ACCESS_TOKENS
+val APP_KEYS: AppKeys = AppKeys.APP_KEYS
 
 /**
  * The table <code>dennys.event_groups</code>.

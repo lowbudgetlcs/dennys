@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.api
 
+import com.lowbudgetlcs.api.routes.adminRoutes
 import com.lowbudgetlcs.api.routes.apiRoutes
 import com.lowbudgetlcs.api.routes.authRoutes
 import io.ktor.http.HttpStatusCode
@@ -54,6 +55,7 @@ fun Application.routes() {
             }
         }
         authRoutes()
+        adminRoutes()
         apiRoutes()
     }
 }
