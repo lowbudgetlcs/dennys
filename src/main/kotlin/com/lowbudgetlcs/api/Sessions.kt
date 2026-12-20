@@ -4,7 +4,6 @@ import com.lowbudgetlcs.config.CookieConfig
 import io.ktor.http.CookieEncoding
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
-import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
 import io.ktor.server.sessions.SessionSerializer
 import io.ktor.server.sessions.Sessions
 import io.ktor.server.sessions.cookie
@@ -22,8 +21,6 @@ private object TokenSerializer : SessionSerializer<String> {
 
 fun Application.setupSessions() {
     val cookieConfig by inject<CookieConfig>()
-    // TLS ends at the proxy; Ktor only sets a Secure cookie once X-Forwarded-Proto says the client used https.
-    install(XForwardedHeaders)
     install(Sessions) {
         cookie<String>(SESSION_COOKIE) {
             serializer = TokenSerializer

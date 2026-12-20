@@ -4,6 +4,7 @@ import com.lowbudgetlcs.api.dto.auth.ApiPrincipal
 import com.lowbudgetlcs.api.dto.auth.KeyPrincipal
 import com.lowbudgetlcs.api.dto.auth.UserPrincipal
 import com.lowbudgetlcs.api.routes.adminRoutes
+import com.lowbudgetlcs.api.setupRateLimits
 import com.lowbudgetlcs.api.setupStatusPages
 import com.lowbudgetlcs.domain.auth.AppKeyService
 import com.lowbudgetlcs.domain.auth.IAppKeyService
@@ -103,6 +104,7 @@ fun adminTest(
     install(ContentNegotiation) { json() }
     application {
         setupStatusPages()
+        setupRateLimits()
         install(Authentication) {
             provider("auth-session") {
                 authenticate { context ->
