@@ -8,6 +8,7 @@ import com.lowbudgetlcs.domain.user.models.toUsername
 import com.lowbudgetlcs.domain.user.models.types.UserId
 import com.lowbudgetlcs.domain.user.models.types.Username
 import org.jooq.DSLContext
+import org.jooq.Field
 import org.jooq.Record
 import org.jooq.storage.tables.references.USERS
 
@@ -34,6 +35,26 @@ class UserRepostitory(
                 .fetchOne()
                 ?.get(USERS.ID)
         return insertedId?.toUserId()?.let(::getById)
+    }
+
+    override fun update(
+        id: UserId,
+        roles: Set<Role>?,
+        isActive: Boolean?,
+    ): User? {
+        val changes =
+            buildMap<Field<*>, Any> {
+                roles?.let { put(USERS.ROLES, it.map(Role::name).toTypedArray()) }
+                isActive?.let { put(USERS.IS_ACTIVE, it) }
+            }
+        if (changes.isNotEmpty()) {
+            dsl
+                .update(USERS)
+                .set(changes)
+                .where(USERS.ID.eq(id.value))
+                .execute()
+        }
+        return getById(id)
     }
 
     override fun updatePassword(
