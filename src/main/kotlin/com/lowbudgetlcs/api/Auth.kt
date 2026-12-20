@@ -1,8 +1,6 @@
 package com.lowbudgetlcs.api
 
 import com.lowbudgetlcs.api.dto.auth.ApiPrincipal
-import com.lowbudgetlcs.api.dto.auth.KeyPrincipal
-import com.lowbudgetlcs.api.dto.auth.UserPrincipal
 import com.lowbudgetlcs.api.dto.auth.toPrincipal
 import com.lowbudgetlcs.domain.auth.IAppKeyService
 import com.lowbudgetlcs.domain.auth.IAuthService
@@ -14,7 +12,6 @@ import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
 import io.ktor.server.auth.bearer
 import io.ktor.server.auth.parseAuthorizationHeader
-import io.ktor.server.auth.principal
 import io.ktor.server.auth.session
 import io.ktor.server.sessions.get
 import io.ktor.server.sessions.sessions
@@ -43,20 +40,21 @@ fun Application.setupAuth() {
 }
 
 /**
- * Re-runs [call]'s credential through the same checks the providers use, for calls that outlive their first check.
- * Null once the session or key no longer authenticates.
+ * The caller's principal, checked the way the providers check it: a valid session cookie first, then a valid
+ * `dny_` key. Null when neither authenticates. Streams call it again to notice a credential that has died.
  */
-suspend fun recheckCredential(
+suspend fun currentPrincipal(
     call: ApplicationCall,
     authService: IAuthService,
     appKeyService: IAppKeyService,
 ): ApiPrincipal? =
+    // Each checked on its own, so a dead cookie doesn't hide a valid key, as in the providers.
+    nullIfUnauthorized { call.sessions.get<String>()?.let { authService.validateSession(it).toPrincipal() } }
+        ?: nullIfUnauthorized { call.bearerToken()?.let { appKeyService.authenticate(it).toPrincipal() } }
+
+private inline fun <T> nullIfUnauthorized(block: () -> T?): T? =
     try {
-        when (call.principal<ApiPrincipal>()) {
-            is UserPrincipal -> call.sessions.get<String>()?.let { authService.validateSession(it).toPrincipal() }
-            is KeyPrincipal -> call.bearerToken()?.let { appKeyService.authenticate(it).toPrincipal() }
-            null -> null
-        }
+        block()
     } catch (_: UnauthorizedException) {
         null
     }

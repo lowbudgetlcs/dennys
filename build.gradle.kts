@@ -126,6 +126,7 @@ dependencies {
     implementation(libs.hikari.core)
     implementation(libs.hoplite.core)
     implementation(libs.argon2.nolibs)
+    implementation(libs.snakeyaml.engine)
 
     // Jooq Code Generation
     "jooqImplementation"(libs.bundles.jooq.codegen)

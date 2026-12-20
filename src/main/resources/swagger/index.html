@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" class="dark-mode">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dennys API</title>
+  <!-- Pinned with SRI: this page shares an origin with the admin session cookie. -->
+  <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui.css"
+        integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc" crossorigin="anonymous">
+  <script>
+    // Dark unless the reader switched to light; swagger-ui styles dark mode from this class.
+    if (localStorage.getItem("dennys.theme") === "light") document.documentElement.classList.remove("dark-mode");
+  </script>
+  <style>
+    html.dark-mode body { background: #1b1b1b; }
+    #theme { position: fixed; top: 12px; right: 16px; z-index: 10; padding: 4px 10px; cursor: pointer; }
+  </style>
+</head>
+<body>
+<button id="theme" type="button">Toggle theme</button>
+<div id="swagger-ui"></div>
+<script src="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
+        integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+" crossorigin="anonymous"></script>
+<script>
+  document.getElementById("theme").addEventListener("click", () => {
+    const dark = document.documentElement.classList.toggle("dark-mode");
+    localStorage.setItem("dennys.theme", dark ? "dark" : "light");
+  });
+
+  // The spec is filtered per viewer, so the page reloads whenever the credential changes.
+  const KEY = "dennys.appKey";
+  const reloadSoon = () => setTimeout(() => location.reload(), 400);
+
+  const ui = SwaggerUIBundle({
+    url: "/openapi.yaml",
+    dom_id: "#swagger-ui",
+    persistAuthorization: false,
+    // Adds the App key to every call, the spec fetch included, so the spec matches the key.
+    requestInterceptor: (req) => {
+      const key = sessionStorage.getItem(KEY);
+      if (key && !req.headers.Authorization) req.headers.Authorization = `Bearer ${key}`;
+      req.credentials = "same-origin";
+      return req;
+    },
+    responseInterceptor: (res) => {
+      const path = new URL(res.url, location.origin).pathname;
+      if (res.ok && (path === "/auth/login" || path === "/auth/logout")) reloadSoon();
+      return res;
+    },
+    onComplete: () => {
+      const key = sessionStorage.getItem(KEY);
+      if (key) ui.preauthorizeApiKey("appKey", key);
+    },
+  });
+
+  const authorize = ui.authActions.authorize;
+  ui.authActions.authorize = (payload) => {
+    const key = payload?.appKey?.value;
+    if (key) sessionStorage.setItem(KEY, key);
+    const result = authorize(payload);
+    if (key) reloadSoon();
+    return result;
+  };
+  const logout = ui.authActions.logout;
+  ui.authActions.logout = (names) => {
+    const result = logout(names);
+    if (names.includes("appKey")) {
+      sessionStorage.removeItem(KEY);
+      reloadSoon();
+    }
+    return result;
+  };
+</script>
+</body>
+</html>
