@@ -80,15 +80,16 @@ class AuthService(
         sessionRepo.delete(session.id)
     }
 
-    override fun validateSession(session: Session) {
+    override fun validateSession(session: Session): User {
         logger.debug("Validating session {}...", session.id)
-        val saved = sessionRepo.getById(session.id) ?: throw NoSuchElementException("Session not found.")
+        val saved = sessionRepo.getById(session.id) ?: throw UnauthorizedException("Session not found.")
         if (saved.expiresAt.isBefore(Instant.now())) {
             clearSession(session)
             throw UnauthorizedException("Session has expired.")
         } else if (saved.userId != session.userId) {
             throw UnauthorizedException("Invalid session.")
         }
+        return userRepo.getById(saved.userId)?.takeIf { it.isActive } ?: throw UnauthorizedException("Inactive user.")
     }
 
     override suspend fun createAccessToken(newToken: NewAccessToken): FreshAccessToken {

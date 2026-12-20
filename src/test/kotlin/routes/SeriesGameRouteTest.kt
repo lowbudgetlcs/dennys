@@ -24,7 +24,6 @@ import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.resources.Resources
-import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import io.mockk.coEvery
 import io.mockk.mockk
@@ -50,7 +49,7 @@ private fun postGame(
     install(ContentNegotiation) { json() }
     application {
         setupStatusPages()
-        routing { seriesRoutesV1(service) }
+        authenticatedRouting { seriesRoutesV1(service) }
     }
     check(
         client.post("/series/3/game") {

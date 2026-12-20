@@ -7,6 +7,7 @@ package org.jooq.storage.tables
 import kotlin.collections.Collection
 import kotlin.collections.List
 
+import org.jooq.Check
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
@@ -94,7 +95,7 @@ open class Users(
     /**
      * The column <code>dennys.users.roles</code>.
      */
-    val ROLES: TableField<UsersRecord, String?> = createField(DSL.name("roles"), SQLDataType.CLOB.nullable(false), this, "")
+    val ROLES: TableField<UsersRecord, Array<String?>?> = createField(DSL.name("roles"), SQLDataType.CLOB.array().nullable(false), this, "")
 
     /**
      * The column <code>dennys.users.is_active</code>.
@@ -168,6 +169,9 @@ open class Users(
 
     val sessions: SessionsPath
         get(): SessionsPath = sessions()
+    override fun getChecks(): List<Check<UsersRecord>> = listOf(
+        Internal.createCheck(this, DSL.name("users_roles_known"), "((roles <@ ARRAY['ADMIN'::text, 'ORGANIZER'::text]))", true)
+    )
     override fun `as`(alias: String): Users = Users(DSL.name(alias), this)
     override fun `as`(alias: Name): Users = Users(alias, this)
     override fun `as`(alias: Table<*>): Users = Users(alias.qualifiedName, this)
