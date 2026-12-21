@@ -90,4 +90,45 @@ class SeriesLiveEventsTest :
                 events.await() shouldBe listOf(updated("IN_PROGRESS"), updated("COMPLETE"))
             }
         }
+
+        test("scheduling a series emits series.updated") {
+            val event =
+                EventRepository(dsl).insert(
+                    NewEvent(
+                        name = "Live schedule".toEventName(),
+                        description = "Testing schedule events.".toEventDescription(),
+                        startDate = Instant.now(),
+                        endDate = Instant.now().plusSeconds(3_600L),
+                        status = EventStatus.ACTIVE,
+                        eventStages = setOf(EventStage.REGULAR_SEASON),
+                    ),
+                    riotTournamentId = 2.toRiotTournamentId(),
+                )!!
+            val teams = TeamRepository(dsl)
+            val blue = teams.insert(NewTeam("Blue 2".toTeamName()))!!
+            val red = teams.insert(NewTeam("Red 2".toTeamName()))!!
+            val seriesRepo = SeriesRepository(dsl)
+            val series = seriesRepo.insert(NewSeries(event.id, EventStage.REGULAR_SEASON, 3, blue.id to red.id))!!
+            val live = LiveEvents()
+            val service =
+                SeriesService(
+                    TournamentCodeRepository(dsl),
+                    seriesRepo,
+                    EventRepository(dsl),
+                    teams,
+                    GameRepository(dsl),
+                    mockk(),
+                    liveEvents = live,
+                )
+
+            coroutineScope {
+                val events = async(start = CoroutineStart.UNDISPATCHED) { live.events.take(1).toList() }
+                service.schedule(series.id, Instant.parse("2026-10-14T00:00:00Z"))
+                events
+                    .await()
+                    .single()
+                    .data["seriesId"]
+                    .toString() shouldBe series.id.value.toString()
+            }
+        }
     })

@@ -6,6 +6,7 @@ import com.lowbudgetlcs.domain.series.models.Series
 import com.lowbudgetlcs.domain.series.models.SeriesResult
 import com.lowbudgetlcs.domain.series.models.types.SeriesId
 import com.lowbudgetlcs.domain.series.models.types.SeriesStatus
+import java.time.Instant
 
 interface ISeriesRepository {
     fun insert(newSeries: NewSeries): Series?
@@ -29,4 +30,10 @@ interface ISeriesRepository {
 
     /** Move a NOT_STARTED series to IN_PROGRESS. Does nothing in any other status. */
     fun markInProgress(id: SeriesId)
+
+    /** Set or, with null, clear when the series is scheduled to be played. */
+    fun setSchedule(
+        id: SeriesId,
+        scheduledAt: Instant?,
+    ): Series?
 }

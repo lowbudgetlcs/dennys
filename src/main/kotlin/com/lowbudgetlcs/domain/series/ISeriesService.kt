@@ -14,6 +14,7 @@ import com.lowbudgetlcs.domain.series.models.SeriesWithGames
 import com.lowbudgetlcs.domain.series.models.types.SeriesId
 import com.lowbudgetlcs.domain.series.models.types.SeriesStatus
 import com.lowbudgetlcs.domain.team.models.types.TeamId
+import java.time.Instant
 
 interface ISeriesService {
     /**
@@ -104,6 +105,19 @@ interface ISeriesService {
         status: SeriesStatus,
         winningTeamId: TeamId?,
         doubleLoss: Boolean,
+    ): Series
+
+    /**
+     * Set when a series is scheduled to be played, or clear it with null. Past times are allowed so staff can correct
+     * them.
+     *
+     * @throws com.lowbudgetlcs.domain.ConflictException with reason `SERIES_CLOSED` if the series is complete or
+     *   cancelled.
+     * @throws NoSuchElementException if the series does not exist.
+     */
+    fun schedule(
+        id: SeriesId,
+        at: Instant?,
     ): Series
 
     fun getSeriesWithGames(id: SeriesId): SeriesWithGames

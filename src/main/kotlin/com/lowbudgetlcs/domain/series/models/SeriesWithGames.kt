@@ -20,6 +20,7 @@ data class SeriesWithGames(
     val tournamentCodes: List<TournamentCode>,
     val games: List<Game>,
     val doubleLoss: Boolean = false,
+    val scheduledAt: Instant? = null,
 ) {
     val lastCodeIssuedAt: Instant? get() = tournamentCodes.maxOfOrNull { it.createdAt }
     val lastGameAt: Instant? get() = games.maxOfOrNull { it.createdAt }

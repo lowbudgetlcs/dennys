@@ -1624,6 +1624,117 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
+  /api/v1/series/{seriesId}/schedule:
+    put:
+      summary: Schedule or reschedule a series
+      description: |
+        Requires: `series:write`
+
+        Sets when the series will be played, replacing any time already set.
+        Sending the same time again changes nothing. Past times are accepted
+        so staff can correct a wrong entry.
+
+        Clients convert local input to UTC before sending: Todd reads a
+        captain's time as wall-clock time in `America/New_York`, so daylight
+        saving is handled. Every change emits `series.updated` on the live
+        stream.
+      operationId: scheduleSeries
+      x-required-scope: series:write
+      tags:
+        - Series (v1)
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScheduleSeriesDto"
+      responses:
+        "200":
+          description: The series with its new `scheduledAt`
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeriesDto"
+        "400":
+          description: "`scheduledAt` is missing, or is not an ISO-8601 instant with `Z` or an offset"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Series not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            The series is `COMPLETE` or `CANCELLED`. The body's `reason` is
+            `SERIES_CLOSED`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          $ref: "#/components/responses/UnsupportedMediaType"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    delete:
+      summary: Clear a series' scheduled time
+      description: |
+        Requires: `series:write`
+
+        Clears `scheduledAt`, so the series is unscheduled again. Clearing a
+        series with no time changes nothing. Emits `series.updated` on the
+        live stream.
+      operationId: unscheduleSeries
+      x-required-scope: series:write
+      tags:
+        - Series (v1)
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The series with `scheduledAt` cleared
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeriesDto"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Series not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: |
+            The series is `COMPLETE` or `CANCELLED`. The body's `reason` is
+            `SERIES_CLOSED`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
   /api/v1/series/{seriesId}/refresh:
     post:
       summary: Re-check Riot for one tournament code
@@ -4501,6 +4612,14 @@ components:
           type: boolean
           description: A loss for both teams with no winner (rulebook §5.5.2).
           example: false
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            When the series is scheduled to be played, in UTC. Null until a
+            captain or staff member sets it.
+          example: "2026-10-14T00:00:00Z"
 
     SeriesWithGamesDto:
       type: object
@@ -4573,6 +4692,14 @@ components:
             Timestamp of the most recently recorded game. Clients use this
             together with `lastCodeIssuedAt` to nag on an unreported game.
           example: "2026-07-14T23:12:04.318Z"
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            When the series is scheduled to be played, in UTC. Null until a
+            captain or staff member sets it.
+          example: "2026-10-14T00:00:00Z"
 
     ReportResultDto:
       type: object
@@ -4634,6 +4761,20 @@ components:
           type: boolean
           default: false
           description: Only with `status` `COMPLETE`, and never with `winnerTeamId`.
+
+    ScheduleSeriesDto:
+      type: object
+      required:
+        - scheduledAt
+      properties:
+        scheduledAt:
+          type: string
+          format: date-time
+          description: |
+            When the series will be played, as an ISO-8601 instant. Send UTC
+            (`Z`). An offset such as `-04:00` is converted to UTC; a time with
+            neither is rejected.
+          example: "2026-10-14T00:00:00Z"
 
     Error:
       type: object

@@ -252,4 +252,15 @@ class SeriesRepositoryTest :
                     SeriesQuery(teamIds = null, eventStage = null),
                 ).map { it.id } shouldBe listOf(open.id, closed.id)
         }
+
+        test("a schedule is stored, read back unchanged in UTC, and cleared") {
+            val created = repo.insert(newSeries)
+            created.shouldNotBeNull()
+            created.scheduledAt shouldBe null
+            val at = Instant.parse("2026-10-14T00:30:00Z")
+
+            repo.setSchedule(created.id, at)?.scheduledAt shouldBe at
+            repo.getById(created.id)?.scheduledAt shouldBe at
+            repo.setSchedule(created.id, null)?.scheduledAt shouldBe null
+        }
     })
