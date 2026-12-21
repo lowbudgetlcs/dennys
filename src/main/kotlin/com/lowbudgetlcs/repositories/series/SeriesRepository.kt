@@ -3,21 +3,35 @@ package com.lowbudgetlcs.repositories.series
 import com.lowbudgetlcs.domain.event.models.toEventId
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.event.models.types.EventStage
+import com.lowbudgetlcs.domain.eventgroup.models.types.EventGroupId
 import com.lowbudgetlcs.domain.series.models.NewSeries
 import com.lowbudgetlcs.domain.series.models.Series
 import com.lowbudgetlcs.domain.series.models.SeriesResult
+import com.lowbudgetlcs.domain.series.models.SeriesScheduleQuery
+import com.lowbudgetlcs.domain.series.models.SeriesSummary
 import com.lowbudgetlcs.domain.series.models.toSeriesId
 import com.lowbudgetlcs.domain.series.models.types.SeriesId
 import com.lowbudgetlcs.domain.series.models.types.SeriesStatus
 import com.lowbudgetlcs.domain.team.models.toTeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamId
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Record
+import org.jooq.SelectField
+import org.jooq.impl.DSL.count
+import org.jooq.impl.DSL.exists
+import org.jooq.impl.DSL.field
+import org.jooq.impl.DSL.max
 import org.jooq.impl.DSL.multiset
 import org.jooq.impl.DSL.select
+import org.jooq.impl.DSL.selectOne
+import org.jooq.storage.tables.references.EVENTS
+import org.jooq.storage.tables.references.GAMES
+import org.jooq.storage.tables.references.GAME_RESULTS
 import org.jooq.storage.tables.references.SERIES
 import org.jooq.storage.tables.references.SERIES_RESULTS
 import org.jooq.storage.tables.references.TEAM_TO_SERIES
+import org.jooq.storage.tables.references.TOURNAMENT_CODES
 import java.time.Instant
 
 class SeriesRepository(
@@ -125,6 +139,69 @@ class SeriesRepository(
         return getById(id)
     }
 
+    override fun getByEventGroup(
+        id: EventGroupId,
+        query: SeriesScheduleQuery,
+    ): List<SeriesSummary> {
+        val lastCode =
+            field(
+                select(
+                    max(TOURNAMENT_CODES.CREATED_AT),
+                ).from(TOURNAMENT_CODES).where(TOURNAMENT_CODES.SERIES_ID.eq(SERIES.ID)),
+            )
+        val lastGame = field(select(max(GAMES.CREATED_AT)).from(GAMES).where(GAMES.SERIES_ID.eq(SERIES.ID)))
+        val wins =
+            multiset(
+                select(GAME_RESULTS.WINNER_TEAM_ID, count())
+                    .from(GAMES)
+                    .join(GAME_RESULTS)
+                    .on(GAME_RESULTS.GAME_ID.eq(GAMES.ID))
+                    .where(GAMES.SERIES_ID.eq(SERIES.ID))
+                    .and(GAME_RESULTS.WINNER_TEAM_ID.isNotNull)
+                    .groupBy(GAME_RESULTS.WINNER_TEAM_ID),
+            ).`as`("wins")
+        return selectSeries(lastCode, lastGame, wins)
+            .join(EVENTS)
+            .on(EVENTS.ID.eq(SERIES.EVENT_ID))
+            .where(scheduleConditions(id, query))
+            .orderBy(SERIES.SCHEDULED_AT.asc().nullsLast(), SERIES.ID)
+            .fetch()
+            .mapNotNull { row ->
+                rowToSeries(row)?.let { series ->
+                    SeriesSummary(
+                        series = series,
+                        gamesWon = row[wins].associate { it.value1()!!.toTeamId() to it.value2() },
+                        lastCodeIssuedAt = row[lastCode],
+                        lastGameAt = row[lastGame],
+                    )
+                }
+            }
+    }
+
+    private fun scheduleConditions(
+        id: EventGroupId,
+        query: SeriesScheduleQuery,
+    ): List<Condition> =
+        buildList {
+            add(EVENTS.EVENT_GROUP_ID.eq(id.value))
+            // A comparison with NULL is never true, so a window already excludes unscheduled series.
+            query.from?.let { add(SERIES.SCHEDULED_AT.ge(it)) }
+            query.to?.let { add(SERIES.SCHEDULED_AT.lt(it)) }
+            query.scheduled?.let { add(if (it) SERIES.SCHEDULED_AT.isNotNull else SERIES.SCHEDULED_AT.isNull) }
+            query.status?.let { add(SERIES.STATUS.eq(it.name)) }
+            query.eventIds?.let { ids -> add(SERIES.EVENT_ID.`in`(ids.map { it.value })) }
+            query.anyTeamIds?.let { ids ->
+                add(
+                    exists(
+                        selectOne()
+                            .from(TEAM_TO_SERIES)
+                            .where(TEAM_TO_SERIES.SERIES_ID.eq(SERIES.ID))
+                            .and(TEAM_TO_SERIES.TEAM_ID.`in`(ids.map { it.value })),
+                    ),
+                )
+            }
+        }
+
     // Typed multiset to select all teams associated with a series.
     val participants by lazy {
         multiset(
@@ -132,9 +209,10 @@ class SeriesRepository(
         ).`as`("participants")
     }
 
-    private fun selectSeries() =
+    private fun selectSeries(vararg extra: SelectField<*>) =
         dsl
             .select(
+                *extra,
                 SERIES.ID,
                 SERIES.TOTAL_GAMES,
                 SERIES.EVENT_ID,

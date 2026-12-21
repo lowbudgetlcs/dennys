@@ -1,9 +1,12 @@
 package com.lowbudgetlcs.repositories.series
 
 import com.lowbudgetlcs.domain.event.models.types.EventId
+import com.lowbudgetlcs.domain.eventgroup.models.types.EventGroupId
 import com.lowbudgetlcs.domain.series.models.NewSeries
 import com.lowbudgetlcs.domain.series.models.Series
 import com.lowbudgetlcs.domain.series.models.SeriesResult
+import com.lowbudgetlcs.domain.series.models.SeriesScheduleQuery
+import com.lowbudgetlcs.domain.series.models.SeriesSummary
 import com.lowbudgetlcs.domain.series.models.types.SeriesId
 import com.lowbudgetlcs.domain.series.models.types.SeriesStatus
 import java.time.Instant
@@ -36,4 +39,10 @@ interface ISeriesRepository {
         id: SeriesId,
         scheduledAt: Instant?,
     ): Series?
+
+    /** Series in any of the group's events matching [query], earliest scheduled first and unscheduled last. */
+    fun getByEventGroup(
+        id: EventGroupId,
+        query: SeriesScheduleQuery,
+    ): List<SeriesSummary>
 }
