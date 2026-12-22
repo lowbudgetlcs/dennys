@@ -7,6 +7,7 @@ package org.jooq.storage.indexes
 import org.jooq.Index
 import org.jooq.impl.DSL
 import org.jooq.impl.Internal
+import org.jooq.storage.tables.Series
 import org.jooq.storage.tables.Sessions
 
 
@@ -15,4 +16,5 @@ import org.jooq.storage.tables.Sessions
 // INDEX definitions
 // -------------------------------------------------------------------------
 
+val SERIES_SCHEDULED_AT_IDX: Index = Internal.createIndex(DSL.name("series_scheduled_at_idx"), Series.SERIES, arrayOf(Series.SERIES.SCHEDULED_AT), false)
 val SESSIONS_USER_ID_IDX: Index = Internal.createIndex(DSL.name("sessions_user_id_idx"), Sessions.SESSIONS, arrayOf(Sessions.SESSIONS.USER_ID), false)

@@ -19,6 +19,7 @@ fun Series.toDto(): SeriesDto =
         status = status,
         winnerTeamId = result?.winningTeamId?.value,
         doubleLoss = doubleLoss,
+        scheduledAt = scheduledAt,
     )
 
 fun NewSeriesDto.toNewSeries(eventId: Int): NewSeries =
@@ -50,4 +51,5 @@ fun SeriesWithGames.toDto(): SeriesWithGamesDto =
         lastGameAt = lastGameAt,
         winnerTeamId = result?.winningTeamId?.value,
         doubleLoss = doubleLoss,
+        scheduledAt = scheduledAt,
     )

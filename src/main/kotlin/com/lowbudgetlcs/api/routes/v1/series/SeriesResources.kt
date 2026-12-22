@@ -22,6 +22,12 @@ class SeriesResources {
         val seriesId: Int,
     )
 
+    @Resource("{seriesId}/schedule")
+    data class Schedule(
+        val parent: SeriesResources = SeriesResources(),
+        val seriesId: Int,
+    )
+
     @Resource("{seriesId}/refresh")
     data class Refresh(
         val parent: SeriesResources = SeriesResources(),

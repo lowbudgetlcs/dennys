@@ -4,6 +4,8 @@
 package org.jooq.storage.tables
 
 
+import java.time.Instant
+
 import kotlin.collections.Collection
 import kotlin.collections.List
 
@@ -12,6 +14,7 @@ import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
 import org.jooq.Identity
+import org.jooq.Index
 import org.jooq.InverseForeignKey
 import org.jooq.Name
 import org.jooq.Path
@@ -31,6 +34,7 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.indexes.SERIES_SCHEDULED_AT_IDX
 import org.jooq.storage.keys.GAMES__GAMES_SERIES_ID_FKEY
 import org.jooq.storage.keys.SERIES_PKEY
 import org.jooq.storage.keys.SERIES_RESULTS__SERIES_RESULTS_SERIES_ID_FKEY
@@ -108,6 +112,11 @@ open class Series(
      */
     val STATUS: TableField<SeriesRecord, String?> = createField(DSL.name("status"), SQLDataType.CLOB.nullable(false).defaultValue(DSL.field(DSL.raw("'NOT_STARTED'::text"), SQLDataType.CLOB)), this, "")
 
+    /**
+     * The column <code>dennys.series.scheduled_at</code>.
+     */
+    val SCHEDULED_AT: TableField<SeriesRecord, Instant?> = createField(DSL.name("scheduled_at"), SQLDataType.INSTANT, this, "")
+
     private constructor(alias: Name, aliased: Table<SeriesRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<SeriesRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<SeriesRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -140,6 +149,7 @@ open class Series(
         override fun `as`(alias: Table<*>): SeriesPath = SeriesPath(alias.qualifiedName, this)
     }
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
+    override fun getIndexes(): List<Index> = listOf(SERIES_SCHEDULED_AT_IDX)
     override fun getIdentity(): Identity<SeriesRecord, Int?> = super.getIdentity() as Identity<SeriesRecord, Int?>
     override fun getPrimaryKey(): UniqueKey<SeriesRecord> = SERIES_PKEY
     override fun getReferences(): List<ForeignKey<SeriesRecord, *>> = listOf(SERIES__SERIES_EVENT_ID_FKEY)

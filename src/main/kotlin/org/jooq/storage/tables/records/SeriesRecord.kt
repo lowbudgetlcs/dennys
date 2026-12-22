@@ -4,6 +4,8 @@
 package org.jooq.storage.tables.records
 
 
+import java.time.Instant
+
 import org.jooq.Record1
 import org.jooq.impl.UpdatableRecordImpl
 import org.jooq.storage.tables.Series
@@ -35,6 +37,10 @@ open class SeriesRecord() : UpdatableRecordImpl<SeriesRecord>(Series.SERIES) {
         set(value): Unit = set(4, value)
         get(): String? = get(4) as String?
 
+    open var scheduledAt: Instant?
+        set(value): Unit = set(5, value)
+        get(): Instant? = get(5) as Instant?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -44,12 +50,13 @@ open class SeriesRecord() : UpdatableRecordImpl<SeriesRecord>(Series.SERIES) {
     /**
      * Create a detached, initialised SeriesRecord
      */
-    constructor(id: Int? = null, eventId: Int? = null, totalGames: Int? = null, stage: String? = null, status: String? = null): this() {
+    constructor(id: Int? = null, eventId: Int? = null, totalGames: Int? = null, stage: String? = null, status: String? = null, scheduledAt: Instant? = null): this() {
         this.id = id
         this.eventId = eventId
         this.totalGames = totalGames
         this.stage = stage
         this.status = status
+        this.scheduledAt = scheduledAt
         resetChangedOnNotNull()
     }
 }

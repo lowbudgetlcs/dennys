@@ -308,6 +308,25 @@ class SeriesService(
         return updated
     }
 
+    override fun schedule(
+        id: SeriesId,
+        at: Instant?,
+    ): Series {
+        val series = getSeries(id)
+        if (series.status == SeriesStatus.COMPLETE || series.status == SeriesStatus.CANCELLED) {
+            throw ConflictException(
+                "Series '${id.value}' is ${series.status} and can no longer be scheduled.",
+                reason = "SERIES_CLOSED",
+            )
+        }
+        logger.info("Scheduling series '$id' at '$at'.")
+        val updated =
+            seriesRepo.setSchedule(id, at)
+                ?: throw DatabaseException("Failed to schedule series with id '${id.value}'.")
+        liveEvents.seriesUpdated(updated)
+        return updated
+    }
+
     private fun declaredResult(
         series: Series,
         report: ReportedResult,

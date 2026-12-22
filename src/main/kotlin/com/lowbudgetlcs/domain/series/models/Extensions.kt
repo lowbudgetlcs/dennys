@@ -40,4 +40,5 @@ fun Series.toSeriesWithGames(
         tournamentCodes = tournamentCodes,
         games = games,
         doubleLoss = doubleLoss,
+        scheduledAt = scheduledAt,
     )

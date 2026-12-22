@@ -7,6 +7,7 @@ import com.lowbudgetlcs.api.dto.games.toNewTournamentCode
 import com.lowbudgetlcs.api.dto.games.toReportedResult
 import com.lowbudgetlcs.api.dto.series.PatchSeriesDto
 import com.lowbudgetlcs.api.dto.series.RefreshSeriesDto
+import com.lowbudgetlcs.api.dto.series.ScheduleSeriesDto
 import com.lowbudgetlcs.api.dto.series.toDto
 import com.lowbudgetlcs.api.requireScope
 import com.lowbudgetlcs.domain.auth.models.Scope
@@ -19,9 +20,11 @@ import com.lowbudgetlcs.domain.team.models.toTeamId
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.request.receive
+import io.ktor.server.resources.delete
 import io.ktor.server.resources.get
 import io.ktor.server.resources.patch
 import io.ktor.server.resources.post
+import io.ktor.server.resources.put
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.route
@@ -58,6 +61,13 @@ fun Route.seriesRoutesV1(seriesService: ISeriesService) {
                         dto.doubleLoss,
                     )
                 call.respond(HttpStatusCode.OK, series.toDto())
+            }
+            put<SeriesResources.Schedule> { route ->
+                val dto = call.receive<ScheduleSeriesDto>()
+                call.respond(seriesService.schedule(route.seriesId.toSeriesId(), dto.scheduledAt).toDto())
+            }
+            delete<SeriesResources.Schedule> { route ->
+                call.respond(seriesService.schedule(route.seriesId.toSeriesId(), null).toDto())
             }
             post<SeriesResources.Refresh> { route ->
                 val dto = call.receive<RefreshSeriesDto>()

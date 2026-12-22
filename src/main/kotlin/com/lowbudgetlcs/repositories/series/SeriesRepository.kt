@@ -18,6 +18,7 @@ import org.jooq.impl.DSL.select
 import org.jooq.storage.tables.references.SERIES
 import org.jooq.storage.tables.references.SERIES_RESULTS
 import org.jooq.storage.tables.references.TEAM_TO_SERIES
+import java.time.Instant
 
 class SeriesRepository(
     private val dsl: DSLContext,
@@ -26,7 +27,11 @@ class SeriesRepository(
         selectSeries().where(SERIES.ID.eq(id.value)).fetchOne()?.let(::rowToSeries)
 
     override fun getAllByEventId(id: EventId): List<Series> =
-        selectSeries().where(SERIES.EVENT_ID.eq(id.value)).orderBy(SERIES.ID).fetch().mapNotNull(::rowToSeries)
+        selectSeries()
+            .where(SERIES.EVENT_ID.eq(id.value))
+            .orderBy(SERIES.ID)
+            .fetch()
+            .mapNotNull(::rowToSeries)
 
     override fun insert(newSeries: NewSeries): Series? {
         val id =
@@ -108,6 +113,18 @@ class SeriesRepository(
             .execute()
     }
 
+    override fun setSchedule(
+        id: SeriesId,
+        scheduledAt: Instant?,
+    ): Series? {
+        dsl
+            .update(SERIES)
+            .set(SERIES.SCHEDULED_AT, scheduledAt)
+            .where(SERIES.ID.eq(id.value))
+            .execute()
+        return getById(id)
+    }
+
     // Typed multiset to select all teams associated with a series.
     val participants by lazy {
         multiset(
@@ -123,6 +140,7 @@ class SeriesRepository(
                 SERIES.EVENT_ID,
                 SERIES.STAGE,
                 SERIES.STATUS,
+                SERIES.SCHEDULED_AT,
                 participants,
                 SERIES_RESULTS.SERIES_ID,
                 SERIES_RESULTS.WINNER_TEAM_ID,
@@ -154,6 +172,7 @@ class SeriesRepository(
                 result = if (winner != null && loser != null) SeriesResult(winner, loser) else null,
                 status = status,
                 doubleLoss = row[SERIES_RESULTS.SERIES_ID] != null && winner == null,
+                scheduledAt = row[SERIES.SCHEDULED_AT],
             )
         return s
     }

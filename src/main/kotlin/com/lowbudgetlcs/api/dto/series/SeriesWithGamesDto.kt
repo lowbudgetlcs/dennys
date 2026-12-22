@@ -4,6 +4,7 @@ import com.lowbudgetlcs.api.dto.games.GameDto
 import com.lowbudgetlcs.api.dto.games.TournamentCodeDto
 import com.lowbudgetlcs.domain.event.models.types.EventStage
 import com.lowbudgetlcs.domain.series.models.types.SeriesStatus
+import com.lowbudgetlcs.serializers.InstantSerializer
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -24,4 +25,6 @@ data class SeriesWithGamesDto(
     val lastGameAt: Instant? = null,
     val winnerTeamId: Int? = null,
     val doubleLoss: Boolean = false,
+    @Serializable(with = InstantSerializer::class)
+    val scheduledAt: Instant? = null,
 )
