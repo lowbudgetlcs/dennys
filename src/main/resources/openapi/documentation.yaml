@@ -753,6 +753,115 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /api/v1/eventGroup/{eventGroupId}/series:
+    get:
+      summary: Get a season's series, by scheduled time
+      description: |
+        Requires: `series:read`
+
+        Every series in the group's events, earliest `scheduledAt` first, with
+        unscheduled series last. Built for schedules and calendars: one call
+        returns a week of matches with their game score and last activity.
+
+        Filters are optional and combine:
+        - `from` (inclusive) and `to` (exclusive) are UTC instants. Either one
+          returns only scheduled series. An LBLCS week runs Wednesday 00:00 to
+          the next Wednesday 00:00, `America/New_York`; convert those bounds
+          to UTC before sending.
+        - `scheduled=false` returns series with no time yet. It can't be
+          combined with `from` or `to`.
+        - `eventIds` and `anyTeamIds` match **any** of the listed values.
+          This differs from `teamIds` on `/event/{eventId}/series`, which
+          matches series containing **all** of the listed teams.
+        - An event or team outside the group simply matches nothing.
+      operationId: getEventGroupSeries
+      x-required-scope: series:read
+      tags:
+        - Series (v1)
+      parameters:
+        - name: eventGroupId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: from
+          schema:
+            type: string
+            format: date-time
+          description: Only series scheduled at or after this instant.
+          example: "2026-10-14T04:00:00Z"
+        - in: query
+          name: to
+          schema:
+            type: string
+            format: date-time
+          description: Only series scheduled before this instant.
+          example: "2026-10-21T04:00:00Z"
+        - in: query
+          name: scheduled
+          schema:
+            type: boolean
+          description: "`true` for series with a time, `false` for series without one."
+        - in: query
+          name: status
+          schema:
+            $ref: "#/components/schemas/SeriesStatus"
+          description: Only series in this status.
+        - in: query
+          name: eventIds
+          schema:
+            type: array
+            items:
+              type: integer
+          style: form
+          explode: true
+          description: Only series in any of these events. Repeat the parameter for each id.
+        - in: query
+          name: anyTeamIds
+          schema:
+            type: array
+            items:
+              type: integer
+          style: form
+          explode: true
+          description: |
+            Only series that any of these teams plays. A series between two
+            listed teams appears once.
+      responses:
+        "200":
+          description: The matching series
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SeriesSummaryDto"
+        "400":
+          description: |
+            A filter is invalid.
+
+            Possible reasons:
+            - `from` or `to` is not an ISO-8601 instant with `Z` or an offset.
+            - `from` is not before `to`.
+            - `scheduled=false` was combined with `from` or `to`.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Event group not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
   /api/v1/eventGroup/{eventGroupId}/events/{eventId}:
     delete:
       summary: Remove an event from an event group
@@ -4761,6 +4870,77 @@ components:
           type: boolean
           default: false
           description: Only with `status` `COMPLETE`, and never with `winnerTeamId`.
+
+    SeriesSummaryDto:
+      type: object
+      description: |
+        A series as a schedule shows it: participants, game score, scheduled
+        time and last activity, without its codes and games.
+      required:
+        - id
+        - eventId
+        - teamIds
+        - gamesWon
+        - totalGames
+        - eventStage
+        - status
+      properties:
+        id:
+          type: integer
+          example: 42
+        eventId:
+          type: integer
+          example: 12
+        teamIds:
+          type: array
+          items:
+            type: integer
+          example: [ 7, 12 ]
+        gamesWon:
+          type: array
+          items:
+            type: integer
+          description: |
+            Games won by each team, in the same order as `teamIds`. Games with
+            no recorded winner don't count.
+          example: [ 1, 0 ]
+        totalGames:
+          type: integer
+          example: 3
+        eventStage:
+          $ref: "#/components/schemas/EventStage"
+        status:
+          $ref: "#/components/schemas/SeriesStatus"
+        winnerTeamId:
+          type: integer
+          nullable: true
+          description: The winner, when a result is recorded. Null on a double loss.
+          example: 7
+        doubleLoss:
+          type: boolean
+          description: A loss for both teams with no winner (rulebook §5.5.2).
+          example: false
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the series is scheduled to be played, in UTC.
+          example: "2026-10-14T00:00:00Z"
+        lastCodeIssuedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            When the latest tournament code was issued. With `lastGameAt`, it
+            tells a live series from one left `IN_PROGRESS` by a code nobody
+            played.
+          example: "2026-10-14T00:05:12Z"
+        lastGameAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the latest game result was recorded.
+          example: "2026-10-14T00:41:30Z"
 
     ScheduleSeriesDto:
       type: object

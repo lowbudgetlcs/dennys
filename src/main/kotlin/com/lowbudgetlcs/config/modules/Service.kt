@@ -30,7 +30,7 @@ val serviceModule =
     module {
         single<ITeamService> { TeamService(get(), get()) }
         single<IEventService> { EventService(get(), get(), get(), get()) }
-        single<IEventGroupService> { EventGroupService(get(), get()) }
+        single<IEventGroupService> { EventGroupService(get(), get(), get()) }
         single<IPlayerService> { PlayerService(get(), get(), get()) }
         single { LiveEvents() }
         single<ISeriesService> { SeriesService(get(), get(), get(), get(), get(), get(), liveEvents = get()) }
