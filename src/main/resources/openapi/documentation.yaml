@@ -889,7 +889,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/EventGroupWithEventsDto"
         "404":
-          description: Event or team not found
+          description: Event group not found, or the event is not in it
           content:
             application/json:
               schema:
@@ -1193,7 +1193,10 @@ paths:
   /api/v1/event/{eventId}/teams/{teamId}:
     delete:
       summary: Remove a team from an event
-      description: "Requires: `events:write`"
+      description: |
+        Requires: `events:write`
+
+        For a team entered by mistake: its roster in this event is deleted, not kept as history.
       operationId: removeTeamFromEvent
       x-required-scope: events:write
       tags:
@@ -1218,6 +1221,12 @@ paths:
                 $ref: "#/components/schemas/EventWithTeamsDto"
         "404":
           description: Event or team not found, or the team is not in the event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "`TEAM_HAS_SERIES`: the team has series in this event"
           content:
             application/json:
               schema:
@@ -2810,8 +2819,8 @@ paths:
             Invalid resource state
 
             Possible reasons:
-            - Player is already assigned to a different team in this event
-            - Player is already assigned to this team
+            - `ALREADY_ROSTERED`: the player is on a roster in this event group. Remove them from it first.
+            - `RETURNING_PLAYER`: the player left this team for another one earlier in this event group.
           content:
             application/json:
               schema:
@@ -2825,7 +2834,10 @@ paths:
   /api/v1/team/{teamId}/players/{playerId}:
     delete:
       summary: Remove a player from a team's roster in an event
-      description: "Requires: `teams:write`"
+      description: |
+        Requires: `teams:write`
+
+        The player's time on the roster is kept as history.
       operationId: removePlayerFromTeam
       x-required-scope: teams:write
       tags:
@@ -2861,7 +2873,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
-          description: Team or player not found, or the team is not in the event
+          description: Team or player not found, or the player is not on this roster
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":

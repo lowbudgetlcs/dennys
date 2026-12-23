@@ -426,7 +426,7 @@ class SeriesService(
         riotGame: RiotTournamentGamesV5Dto,
     ): GameResult? {
         val puuids = riotGame.winningTeam.mapNotNull { runCatching { Puuid(it.puuid) }.getOrNull() }
-        val resolved = teamRepo.getTeamIdsByPuuids(puuids)
+        val resolved = teamRepo.getTeamIdsByPuuids(puuids, series.eventId)
         if (resolved.size < puuids.size) {
             logger.warn(
                 "Series '${series.id}' shortcode '${riotGame.shortCode}': " +
