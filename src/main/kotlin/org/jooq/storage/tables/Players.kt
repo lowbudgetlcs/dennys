@@ -30,6 +30,7 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.keys.PLAYERS_DISCORD_ID_KEY
 import org.jooq.storage.keys.PLAYERS_NAME_KEY
 import org.jooq.storage.keys.PLAYERS_PKEY
 import org.jooq.storage.keys.PLAYERS_TO_EVENT__PLAYERS_TO_EVENT_PLAYER_FKEY
@@ -90,6 +91,11 @@ open class Players(
      */
     val NAME: TableField<PlayersRecord, String?> = createField(DSL.name("name"), SQLDataType.CLOB.nullable(false), this, "")
 
+    /**
+     * The column <code>dennys.players.discord_id</code>.
+     */
+    val DISCORD_ID: TableField<PlayersRecord, Long?> = createField(DSL.name("discord_id"), SQLDataType.BIGINT, this, "")
+
     private constructor(alias: Name, aliased: Table<PlayersRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<PlayersRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<PlayersRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -124,7 +130,7 @@ open class Players(
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
     override fun getIdentity(): Identity<PlayersRecord, Int?> = super.getIdentity() as Identity<PlayersRecord, Int?>
     override fun getPrimaryKey(): UniqueKey<PlayersRecord> = PLAYERS_PKEY
-    override fun getUniqueKeys(): List<UniqueKey<PlayersRecord>> = listOf(PLAYERS_NAME_KEY)
+    override fun getUniqueKeys(): List<UniqueKey<PlayersRecord>> = listOf(PLAYERS_DISCORD_ID_KEY, PLAYERS_NAME_KEY)
 
     private lateinit var _playersToEvent: PlayersToEventPath
 
