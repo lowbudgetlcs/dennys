@@ -1362,6 +1362,7 @@ paths:
 
             Possible reasons:
             - `totalGames` is not greater than zero.
+            - Both teams are the same.
             - `stage` is not a valid `EventStage`.
           content:
             application/json:
