@@ -10,6 +10,7 @@ import kotlin.collections.List
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
+import org.jooq.Index
 import org.jooq.InverseForeignKey
 import org.jooq.Name
 import org.jooq.Path
@@ -29,6 +30,7 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.indexes.TEAM_TO_SERIES_SERIES_ID_IDX
 import org.jooq.storage.keys.TEAM_TO_SERIES_PKEY
 import org.jooq.storage.keys.TEAM_TO_SERIES__TEAM_TO_SERIES_SERIES_ID_FKEY
 import org.jooq.storage.keys.TEAM_TO_SERIES__TEAM_TO_SERIES_TEAM_ID_FKEY
@@ -116,6 +118,7 @@ open class TeamToSeries(
         override fun `as`(alias: Table<*>): TeamToSeriesPath = TeamToSeriesPath(alias.qualifiedName, this)
     }
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
+    override fun getIndexes(): List<Index> = listOf(TEAM_TO_SERIES_SERIES_ID_IDX)
     override fun getPrimaryKey(): UniqueKey<TeamToSeriesRecord> = TEAM_TO_SERIES_PKEY
     override fun getReferences(): List<ForeignKey<TeamToSeriesRecord, *>> = listOf(TEAM_TO_SERIES__TEAM_TO_SERIES_SERIES_ID_FKEY, TEAM_TO_SERIES__TEAM_TO_SERIES_TEAM_ID_FKEY)
 

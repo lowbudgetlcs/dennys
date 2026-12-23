@@ -11,6 +11,7 @@ import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
 import org.jooq.Identity
+import org.jooq.Index
 import org.jooq.InverseForeignKey
 import org.jooq.Name
 import org.jooq.Path
@@ -30,6 +31,7 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.indexes.RIOT_ACCOUNTS_PLAYER_ID_IDX
 import org.jooq.storage.keys.RIOT_ACCOUNTS_PKEY
 import org.jooq.storage.keys.RIOT_ACCOUNTS_RIOT_PUUID_KEY
 import org.jooq.storage.keys.RIOT_ACCOUNTS__RIOT_ACCOUNTS_PLAYER_ID_FKEY
@@ -121,6 +123,7 @@ open class RiotAccounts(
         override fun `as`(alias: Table<*>): RiotAccountsPath = RiotAccountsPath(alias.qualifiedName, this)
     }
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
+    override fun getIndexes(): List<Index> = listOf(RIOT_ACCOUNTS_PLAYER_ID_IDX)
     override fun getIdentity(): Identity<RiotAccountsRecord, Int?> = super.getIdentity() as Identity<RiotAccountsRecord, Int?>
     override fun getPrimaryKey(): UniqueKey<RiotAccountsRecord> = RIOT_ACCOUNTS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<RiotAccountsRecord>> = listOf(RIOT_ACCOUNTS_RIOT_PUUID_KEY)

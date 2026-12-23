@@ -34,6 +34,8 @@ import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
 import org.jooq.storage.indexes.PLAYERS_TO_TEAM_ACTIVE_KEY
+import org.jooq.storage.indexes.PLAYERS_TO_TEAM_EVENT_TEAM_IDX
+import org.jooq.storage.indexes.PLAYERS_TO_TEAM_PLAYER_ID_IDX
 import org.jooq.storage.keys.PLAYERS_TO_TEAM_PKEY
 import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_PLAYER_FKEY
 import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_EVENT_FKEY
@@ -141,7 +143,7 @@ open class PlayersToTeam(
         override fun `as`(alias: Table<*>): PlayersToTeamPath = PlayersToTeamPath(alias.qualifiedName, this)
     }
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
-    override fun getIndexes(): List<Index> = listOf(PLAYERS_TO_TEAM_ACTIVE_KEY)
+    override fun getIndexes(): List<Index> = listOf(PLAYERS_TO_TEAM_ACTIVE_KEY, PLAYERS_TO_TEAM_EVENT_TEAM_IDX, PLAYERS_TO_TEAM_PLAYER_ID_IDX)
     override fun getIdentity(): Identity<PlayersToTeamRecord, Int?> = super.getIdentity() as Identity<PlayersToTeamRecord, Int?>
     override fun getPrimaryKey(): UniqueKey<PlayersToTeamRecord> = PLAYERS_TO_TEAM_PKEY
     override fun getReferences(): List<ForeignKey<PlayersToTeamRecord, *>> = listOf(PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_PLAYER_FKEY, PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_EVENT_FKEY)
