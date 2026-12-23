@@ -117,7 +117,7 @@ class SeriesRefreshFromRiotTest :
             coEvery { f.gateway.getGames(Shortcode("SHORT-A")) } returns
                 listOf(f.riotGame(listOf(PUUID_A, PUUID_B)))
             f.withSeries(listOf(f.code(1, "SHORT-A")))
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(TEAM_1, TEAM_1)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(TEAM_1, TEAM_1)
 
             f.service.refreshFromRiot(SERIES_ID) shouldBe RefreshOutcome.ATTRIBUTED
 
@@ -161,7 +161,7 @@ class SeriesRefreshFromRiotTest :
                 listOf(f.riotGame(listOf(PUUID_A), shortCode = "SHORT-OLDER"))
             coEvery { f.gateway.getGames(newer.shortcode) } returns emptyList()
             f.withSeries(listOf(older, newer))
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(TEAM_1)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(TEAM_1)
 
             f.service.refreshFromRiot(SERIES_ID) shouldBe RefreshOutcome.ATTRIBUTED
 
@@ -184,7 +184,7 @@ class SeriesRefreshFromRiotTest :
             val alreadyRecorded =
                 f.playedGame(1).copy(riotMatchId = "NA1_5102531894".toRiotMatchId())
             f.withSeries(listOf(f.code(2, "SHORT-B")), recorded = listOf(alreadyRecorded))
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(TEAM_1)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(TEAM_1)
 
             f.service.refreshFromRiot(SERIES_ID) shouldBe RefreshOutcome.ANSWERED_EMPTY
 
@@ -195,7 +195,7 @@ class SeriesRefreshFromRiotTest :
             val f = Fixture()
             coEvery { f.gateway.getGames(any()) } returns listOf(f.riotGame(listOf(PUUID_A)))
             f.withSeries(listOf(f.code(1, "SHORT-A")))
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(TEAM_1)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(TEAM_1)
             every { f.gameRepo.insert(any()) } throws
                 IllegalStateException("Tournament code '1' already has a game recorded.")
 
@@ -209,7 +209,7 @@ class SeriesRefreshFromRiotTest :
             coEvery { f.gateway.getGames(any()) } returns
                 listOf(f.riotGame(listOf(PUUID_A, PUUID_B, PUUID_C)))
             f.withSeries(listOf(f.code(1, "SHORT-A")))
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(TEAM_2, TEAM_2)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(TEAM_2, TEAM_2)
 
             f.service.refreshFromRiot(SERIES_ID) shouldBe RefreshOutcome.ATTRIBUTED
 
@@ -220,7 +220,7 @@ class SeriesRefreshFromRiotTest :
             val f = Fixture()
             coEvery { f.gateway.getGames(any()) } returns listOf(f.riotGame(listOf(PUUID_A)))
             f.withSeries(listOf(f.code(1, "SHORT-A")))
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns emptyList()
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns emptyList()
 
             f.service.refreshFromRiot(SERIES_ID) shouldBe RefreshOutcome.ANSWERED_EMPTY
 
@@ -232,7 +232,7 @@ class SeriesRefreshFromRiotTest :
             coEvery { f.gateway.getGames(any()) } returns
                 listOf(f.riotGame(listOf(PUUID_A), region = "NOPE"))
             f.withSeries(listOf(f.code(1, "SHORT-A")))
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(TEAM_1)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(TEAM_1)
 
             f.service.refreshFromRiot(SERIES_ID) shouldBe RefreshOutcome.ATTRIBUTED
 
@@ -247,7 +247,7 @@ class SeriesRefreshFromRiotTest :
             coEvery { f.gateway.getGames(code.shortcode) } returns listOf(f.riotGame(listOf(PUUID_A)))
             f.withSeries(listOf(code))
             every { f.codeRepo.getById(TournamentCodeId(1)) } returns code
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(TEAM_1)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(TEAM_1)
 
             f.service.refreshFromCode(SERIES_ID, TournamentCodeId(1), null) shouldBe RefreshOutcome.ATTRIBUTED
 
@@ -260,7 +260,7 @@ class SeriesRefreshFromRiotTest :
             coEvery { f.gateway.getGames(code.shortcode) } returns listOf(f.riotGame(listOf(PUUID_A)))
             f.withSeries(listOf(code))
             every { f.codeRepo.getByShortcode(Shortcode("SHORT-A")) } returns code
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(TEAM_1)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(TEAM_1)
 
             f.service.refreshFromCode(SERIES_ID, null, Shortcode("SHORT-A")) shouldBe RefreshOutcome.ATTRIBUTED
 
@@ -351,7 +351,7 @@ class SeriesRefreshFromRiotTest :
             val already = f.playedGame(1).copy(riotMatchId = "NA1_5102531894".toRiotMatchId())
             f.withSeries(listOf(code), recorded = listOf(already))
             every { f.codeRepo.getById(TournamentCodeId(2)) } returns code
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(TEAM_1)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(TEAM_1)
 
             f.service.refreshFromCode(SERIES_ID, TournamentCodeId(2), null) shouldBe RefreshOutcome.ANSWERED_EMPTY
 

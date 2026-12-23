@@ -5,6 +5,7 @@ import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.series.models.types.SeriesId
 import com.lowbudgetlcs.domain.team.models.NewTeam
+import com.lowbudgetlcs.domain.team.models.RosterStint
 import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.TeamUpdate
 import com.lowbudgetlcs.domain.team.models.patch
@@ -15,6 +16,8 @@ import com.lowbudgetlcs.domain.team.models.types.TeamName
 import org.jooq.DSLContext
 import org.jooq.Record
 import org.jooq.impl.DSL
+import org.jooq.storage.tables.references.EVENTS
+import org.jooq.storage.tables.references.PLAYERS
 import org.jooq.storage.tables.references.PLAYERS_TO_TEAM
 import org.jooq.storage.tables.references.RIOT_ACCOUNTS
 import org.jooq.storage.tables.references.TEAMS
@@ -43,7 +46,8 @@ class TeamRepository(
                     dsl
                         .select(PLAYERS_TO_TEAM.TEAM_ID)
                         .from(PLAYERS_TO_TEAM)
-                        .where(PLAYERS_TO_TEAM.PLAYER_ID.eq(id.value)),
+                        .where(PLAYERS_TO_TEAM.PLAYER_ID.eq(id.value))
+                        .and(PLAYERS_TO_TEAM.LEFT_AT.isNull),
                 ),
             ).fetch()
             .mapNotNull(::rowToTeam)
@@ -56,14 +60,18 @@ class TeamRepository(
             .fetch()
             .mapNotNull(::rowToTeam)
 
-    override fun getTeamIdsByPuuids(puuids: List<Puuid>): List<TeamId> {
+    override fun getTeamIdsByPuuids(
+        puuids: List<Puuid>,
+        eventId: EventId,
+    ): List<TeamId> {
         if (puuids.isEmpty()) return emptyList()
         return dsl
-            .select(PLAYERS_TO_TEAM.TEAM_ID)
+            .selectDistinct(PLAYERS_TO_TEAM.PLAYER_ID, PLAYERS_TO_TEAM.TEAM_ID)
             .from(RIOT_ACCOUNTS)
             .innerJoin(PLAYERS_TO_TEAM)
             .on(RIOT_ACCOUNTS.PLAYER_ID.eq(PLAYERS_TO_TEAM.PLAYER_ID))
             .where(RIOT_ACCOUNTS.RIOT_PUUID.`in`(puuids.map { it.value }))
+            .and(PLAYERS_TO_TEAM.EVENT_ID.eq(eventId.value))
             .fetch()
             .mapNotNull { it[PLAYERS_TO_TEAM.TEAM_ID]?.toTeamId() }
     }
@@ -136,28 +144,59 @@ class TeamRepository(
         teamId: TeamId,
         eventId: EventId,
         playerId: PlayerId,
+        check: (List<RosterStint>) -> Unit,
     ) {
-        dsl
-            .insertInto(PLAYERS_TO_TEAM)
-            .set(PLAYERS_TO_TEAM.PLAYER_ID, playerId.value)
-            .set(PLAYERS_TO_TEAM.TEAM_ID, teamId.value)
-            .set(PLAYERS_TO_TEAM.EVENT_ID, eventId.value)
-            .execute()
+        dsl.transaction { t ->
+            val tx = t.dsl()
+            tx
+                .select(PLAYERS.ID)
+                .from(PLAYERS)
+                .where(PLAYERS.ID.eq(playerId.value))
+                .forUpdate()
+                .fetch()
+            check(tx.selectStintsInSeason(playerId, eventId))
+            tx
+                .insertInto(PLAYERS_TO_TEAM)
+                .set(PLAYERS_TO_TEAM.PLAYER_ID, playerId.value)
+                .set(PLAYERS_TO_TEAM.TEAM_ID, teamId.value)
+                .set(PLAYERS_TO_TEAM.EVENT_ID, eventId.value)
+                .execute()
+        }
     }
 
-    override fun deletePlayerTeamLink(
+    override fun endPlayerTeamLink(
         teamId: TeamId,
         eventId: EventId,
         playerId: PlayerId,
     ): Boolean =
         dsl
-            .deleteFrom(PLAYERS_TO_TEAM)
+            .update(PLAYERS_TO_TEAM)
+            .set(PLAYERS_TO_TEAM.LEFT_AT, DSL.currentInstant())
             .where(PLAYERS_TO_TEAM.PLAYER_ID.eq(playerId.value))
             .and(PLAYERS_TO_TEAM.TEAM_ID.eq(teamId.value))
             .and(PLAYERS_TO_TEAM.EVENT_ID.eq(eventId.value))
+            .and(PLAYERS_TO_TEAM.LEFT_AT.isNull)
             .execute() > 0
 
     // Helper functions
+
+    /** A season is an event group; an event without one is a season of its own. */
+    private fun DSLContext.selectStintsInSeason(
+        playerId: PlayerId,
+        eventId: EventId,
+    ): List<RosterStint> {
+        val joined = EVENTS.`as`("joined")
+        return select(PLAYERS_TO_TEAM.TEAM_ID, PLAYERS_TO_TEAM.EVENT_ID, PLAYERS_TO_TEAM.LEFT_AT)
+            .from(PLAYERS_TO_TEAM)
+            .join(EVENTS)
+            .on(EVENTS.ID.eq(PLAYERS_TO_TEAM.EVENT_ID))
+            .join(joined)
+            .on(joined.ID.eq(eventId.value))
+            .where(PLAYERS_TO_TEAM.PLAYER_ID.eq(playerId.value))
+            .and(EVENTS.ID.eq(joined.ID).or(EVENTS.EVENT_GROUP_ID.eq(joined.EVENT_GROUP_ID)))
+            .orderBy(PLAYERS_TO_TEAM.ID)
+            .fetch { RosterStint(TeamId(it.value1()!!), EventId(it.value2()!!), active = it.value3() == null) }
+    }
 
     private fun selectTeams() = dsl.select(TEAMS.ID, TEAMS.NAME, TEAMS.LOGO).from(TEAMS)
 

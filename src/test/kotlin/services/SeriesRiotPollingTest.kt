@@ -137,7 +137,7 @@ private class PollFixture {
         every { codeRepo.getOpenForPolling(any()) } returns listOf(code)
         every { codeRepo.getBySeriesId(CB_SERIES_ID) } returns listOf(code)
         every { gameRepo.getBySeriesId(CB_SERIES_ID) } answers { games.toList() }
-        every { teamRepo.getTeamIdsByPuuids(any()) } returns listOf(CB_BLUE)
+        every { teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(CB_BLUE)
         every { seriesRepo.setStatus(any(), any(), any(), any()) } returns series.copy(status = SeriesStatus.COMPLETE)
         every { gameRepo.insert(any()) } answers {
             val new = firstArg<NewGame>()

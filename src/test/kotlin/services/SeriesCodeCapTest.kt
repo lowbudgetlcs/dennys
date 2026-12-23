@@ -179,7 +179,7 @@ class SeriesCodeCapTest :
                         region = "NA",
                     ),
                 )
-            every { f.teamRepo.getTeamIdsByPuuids(any()) } returns listOf(CAP_BLUE)
+            every { f.teamRepo.getTeamIdsByPuuids(any(), any()) } returns listOf(CAP_BLUE)
             val recorded = mutableListOf<Game>()
             every { f.gameRepo.getBySeriesId(CAP_SERIES_ID) } answers { recorded.toList() }
             every { f.gameRepo.insert(any()) } answers { f.game(1, f.at(20), outstanding.id).also { recorded += it } }
