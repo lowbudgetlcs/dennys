@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.api.routes.v1.team
 
+import com.lowbudgetlcs.api.dto.history.toDto
 import com.lowbudgetlcs.api.dto.teams.NewTeamDto
 import com.lowbudgetlcs.api.dto.teams.PatchTeamDto
 import com.lowbudgetlcs.api.dto.teams.TeamFilterParams
@@ -13,6 +14,7 @@ import com.lowbudgetlcs.domain.InvalidRequestException
 import com.lowbudgetlcs.domain.auth.models.Scope
 import com.lowbudgetlcs.domain.event.models.toEventId
 import com.lowbudgetlcs.domain.event.models.types.EventId
+import com.lowbudgetlcs.domain.history.IHistoryService
 import com.lowbudgetlcs.domain.player.models.toPlayerId
 import com.lowbudgetlcs.domain.team.ITeamService
 import com.lowbudgetlcs.domain.team.models.toTeamId
@@ -31,7 +33,10 @@ import org.slf4j.LoggerFactory
 
 private val logger: Logger = LoggerFactory.getLogger(Application::class.java)
 
-fun Route.teamRoutesV1(teamService: ITeamService) {
+fun Route.teamRoutesV1(
+    teamService: ITeamService,
+    historyService: IHistoryService,
+) {
     route("/team") {
         requireScope(Scope.TEAMS_READ) {
             get<TeamResources> { route ->
@@ -49,6 +54,9 @@ fun Route.teamRoutesV1(teamService: ITeamService) {
             get<TeamResources.ByIdPlayers> { route ->
                 val team = teamService.getTeamWithPlayers(route.teamId.toTeamId(), requireEventId(route.eventId))
                 call.respond(team.toDto())
+            }
+            get<TeamResources.ByIdHistory> { route ->
+                call.respond(historyService.getTeamHistory(route.teamId.toTeamId()).map { it.toDto() })
             }
         }
         requireScope(Scope.TEAMS_WRITE) {
