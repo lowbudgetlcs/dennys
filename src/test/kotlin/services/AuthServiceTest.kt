@@ -15,26 +15,42 @@ import com.lowbudgetlcs.repositories.session.ISessionRepository
 import com.lowbudgetlcs.repositories.user.IUserRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.longs.shouldBeBetween
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldMatch
-import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.slot
 import io.mockk.verify
-import kotlinx.coroutines.runBlocking
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.CopyOnWriteArrayList
 
 private val sha = Sha256Hasher()
 
-private fun hashOf(token: String) = runBlocking { sha.hash(token) }
+// Nothing here may use runBlocking, including `coEvery` and `coVerify`: it runs other tests on this thread
+// while it waits, and they corrupt MockK's per-thread state.
+private suspend fun hashOf(token: String) = sha.hash(token)
 
 private val user = User(7.toUserId(), "organizer".toUsername(), "hash:right", true, setOf(Role.ORGANIZER))
+
+private class FakeHasher : IHasher {
+    val verified = CopyOnWriteArrayList<String>()
+
+    override suspend fun hash(input: String) = "hash:$input"
+
+    override suspend fun verify(
+        input: String,
+        expectedHash: String,
+    ): Boolean {
+        verified += input
+        return hash(input) == expectedHash
+    }
+}
 
 private class AuthFixture(
     storedUser: User = user,
@@ -42,11 +58,7 @@ private class AuthFixture(
 ) {
     val sessions = mockk<ISessionRepository>(relaxed = true)
     val users = mockk<IUserRepository>(relaxed = true)
-    val passwords =
-        mockk<IHasher> {
-            coEvery { verify(any(), any()) } answers { "hash:${firstArg<String>()}" == secondArg<String>() }
-            coEvery { hash(any()) } answers { "hash:${firstArg<String>()}" }
-        }
+    val passwords = FakeHasher()
     val service = AuthService(sessions, users, passwords, sha)
 
     init {
@@ -56,7 +68,7 @@ private class AuthFixture(
     }
 }
 
-private fun sessionExpiringIn(
+private suspend fun sessionExpiringIn(
     token: String,
     duration: Duration,
 ) = Session(hashOf(token), user.id, Instant.now() + duration)
@@ -88,7 +100,7 @@ class AuthServiceTest :
             every { f.users.getByUsername("ghost".toUsername()) } returns null
             val unknown =
                 shouldThrow<UnauthorizedException> { f.service.login("ghost".toUsername(), "right".toMasked()) }
-            coVerify(exactly = 1) { f.passwords.verify("right", any()) }
+            f.passwords.verified shouldContainExactly listOf("right")
 
             val inactive = AuthFixture(user.copy(isActive = false))
             val deactivated =
@@ -101,7 +113,7 @@ class AuthServiceTest :
         "a password over 128 characters is rejected without hashing it" {
             val f = AuthFixture()
             shouldThrow<UnauthorizedException> { f.service.login(user.username, "x".repeat(129).toMasked()) }
-            coVerify(exactly = 0) { f.passwords.verify(any(), any()) }
+            f.passwords.verified.shouldBeEmpty()
         }
 
         "an unknown or expired session is rejected" {
@@ -122,7 +134,8 @@ class AuthServiceTest :
 
             val stale = AuthFixture(storedSession = sessionExpiringIn("t", Duration.ofDays(6)))
             val renewedTo = slot<Instant>()
-            every { stale.sessions.renew(hashOf("t"), capture(renewedTo)) } just runs
+            val tokenHash = hashOf("t")
+            every { stale.sessions.renew(tokenHash, capture(renewedTo)) } just runs
             stale.service.validateSession("t") shouldBe user
             Duration.between(Instant.now(), renewedTo.captured).toHours().shouldBeBetween(167, 168)
         }
@@ -139,6 +152,7 @@ class AuthServiceTest :
 
             f.service.changePassword(user.id, "t", "right".toMasked(), "new-password".toMasked())
             verify { f.users.updatePassword(user.id, "hash:new-password") }
-            verify { f.sessions.deleteForUser(user.id, hashOf("t")) }
+            val tokenHash = hashOf("t")
+            verify { f.sessions.deleteForUser(user.id, tokenHash) }
         }
     })
