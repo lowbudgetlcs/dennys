@@ -14,13 +14,13 @@ import org.jooq.storage.tables.Events
 import org.jooq.storage.tables.GameResults
 import org.jooq.storage.tables.Games
 import org.jooq.storage.tables.Players
-import org.jooq.storage.tables.PlayersToEvent
 import org.jooq.storage.tables.PlayersToTeam
 import org.jooq.storage.tables.RiotAccounts
 import org.jooq.storage.tables.RiotMatchData
 import org.jooq.storage.tables.Series
 import org.jooq.storage.tables.SeriesResults
 import org.jooq.storage.tables.Sessions
+import org.jooq.storage.tables.TeamEvents
 import org.jooq.storage.tables.TeamToSeries
 import org.jooq.storage.tables.Teams
 import org.jooq.storage.tables.TournamentCodes
@@ -31,13 +31,13 @@ import org.jooq.storage.tables.records.EventsRecord
 import org.jooq.storage.tables.records.GameResultsRecord
 import org.jooq.storage.tables.records.GamesRecord
 import org.jooq.storage.tables.records.PlayersRecord
-import org.jooq.storage.tables.records.PlayersToEventRecord
 import org.jooq.storage.tables.records.PlayersToTeamRecord
 import org.jooq.storage.tables.records.RiotAccountsRecord
 import org.jooq.storage.tables.records.RiotMatchDataRecord
 import org.jooq.storage.tables.records.SeriesRecord
 import org.jooq.storage.tables.records.SeriesResultsRecord
 import org.jooq.storage.tables.records.SessionsRecord
+import org.jooq.storage.tables.records.TeamEventsRecord
 import org.jooq.storage.tables.records.TeamToSeriesRecord
 import org.jooq.storage.tables.records.TeamsRecord
 import org.jooq.storage.tables.records.TournamentCodesRecord
@@ -62,18 +62,15 @@ val GAMES_SERIES_NUMBER_UNIQUE: UniqueKey<GamesRecord> = Internal.createUniqueKe
 val PLAYERS_DISCORD_ID_KEY: UniqueKey<PlayersRecord> = Internal.createUniqueKey(Players.PLAYERS, DSL.name("players_discord_id_key"), arrayOf(Players.PLAYERS.DISCORD_ID), true)
 val PLAYERS_NAME_KEY: UniqueKey<PlayersRecord> = Internal.createUniqueKey(Players.PLAYERS, DSL.name("players_name_key"), arrayOf(Players.PLAYERS.NAME), true)
 val PLAYERS_PKEY: UniqueKey<PlayersRecord> = Internal.createUniqueKey(Players.PLAYERS, DSL.name("players_pkey"), arrayOf(Players.PLAYERS.ID), true)
-val PLAYERS_TO_EVENT_PKEY: UniqueKey<PlayersToEventRecord> = Internal.createUniqueKey(PlayersToEvent.PLAYERS_TO_EVENT, DSL.name("players_to_event_pkey"), arrayOf(PlayersToEvent.PLAYERS_TO_EVENT.ID), true)
-val PLAYERS_TO_EVENT_UNIQUE: UniqueKey<PlayersToEventRecord> = Internal.createUniqueKey(PlayersToEvent.PLAYERS_TO_EVENT, DSL.name("players_to_event_unique"), arrayOf(PlayersToEvent.PLAYERS_TO_EVENT.PLAYER_ID, PlayersToEvent.PLAYERS_TO_EVENT.EVENT_ID), true)
 val PLAYERS_TO_TEAM_PKEY: UniqueKey<PlayersToTeamRecord> = Internal.createUniqueKey(PlayersToTeam.PLAYERS_TO_TEAM, DSL.name("players_to_team_pkey"), arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.ID), true)
-val PLAYERS_TO_TEAM_UNIQUE: UniqueKey<PlayersToTeamRecord> = Internal.createUniqueKey(PlayersToTeam.PLAYERS_TO_TEAM, DSL.name("players_to_team_unique"), arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.PLAYER_ID, PlayersToTeam.PLAYERS_TO_TEAM.TEAM_ID), true)
 val RIOT_ACCOUNTS_PKEY: UniqueKey<RiotAccountsRecord> = Internal.createUniqueKey(RiotAccounts.RIOT_ACCOUNTS, DSL.name("riot_accounts_pkey"), arrayOf(RiotAccounts.RIOT_ACCOUNTS.ID), true)
 val RIOT_ACCOUNTS_RIOT_PUUID_KEY: UniqueKey<RiotAccountsRecord> = Internal.createUniqueKey(RiotAccounts.RIOT_ACCOUNTS, DSL.name("riot_accounts_riot_puuid_key"), arrayOf(RiotAccounts.RIOT_ACCOUNTS.RIOT_PUUID), true)
 val RIOT_MATCH_DATA_PKEY: UniqueKey<RiotMatchDataRecord> = Internal.createUniqueKey(RiotMatchData.RIOT_MATCH_DATA, DSL.name("riot_match_data_pkey"), arrayOf(RiotMatchData.RIOT_MATCH_DATA.GAME_ID), true)
 val SERIES_PKEY: UniqueKey<SeriesRecord> = Internal.createUniqueKey(Series.SERIES, DSL.name("series_pkey"), arrayOf(Series.SERIES.ID), true)
 val SERIES_RESULTS_PKEY: UniqueKey<SeriesResultsRecord> = Internal.createUniqueKey(SeriesResults.SERIES_RESULTS, DSL.name("series_results_pkey"), arrayOf(SeriesResults.SERIES_RESULTS.SERIES_ID), true)
 val SESSIONS_PKEY: UniqueKey<SessionsRecord> = Internal.createUniqueKey(Sessions.SESSIONS, DSL.name("sessions_pkey"), arrayOf(Sessions.SESSIONS.TOKEN_HASH), true)
+val TEAM_EVENTS_PKEY: UniqueKey<TeamEventsRecord> = Internal.createUniqueKey(TeamEvents.TEAM_EVENTS, DSL.name("team_events_pkey"), arrayOf(TeamEvents.TEAM_EVENTS.TEAM_ID, TeamEvents.TEAM_EVENTS.EVENT_ID), true)
 val TEAM_TO_SERIES_PKEY: UniqueKey<TeamToSeriesRecord> = Internal.createUniqueKey(TeamToSeries.TEAM_TO_SERIES, DSL.name("team_to_series_pkey"), arrayOf(TeamToSeries.TEAM_TO_SERIES.TEAM_ID, TeamToSeries.TEAM_TO_SERIES.SERIES_ID), true)
-val TEAMS_NAME_EVENT_ID_KEY: UniqueKey<TeamsRecord> = Internal.createUniqueKey(Teams.TEAMS, DSL.name("teams_name_event_id_key"), arrayOf(Teams.TEAMS.NAME, Teams.TEAMS.EVENT_ID), true)
 val TEAMS_PKEY: UniqueKey<TeamsRecord> = Internal.createUniqueKey(Teams.TEAMS, DSL.name("teams_pkey"), arrayOf(Teams.TEAMS.ID), true)
 val TOURNAMENT_CODES_PKEY: UniqueKey<TournamentCodesRecord> = Internal.createUniqueKey(TournamentCodes.TOURNAMENT_CODES, DSL.name("tournament_codes_pkey"), arrayOf(TournamentCodes.TOURNAMENT_CODES.ID), true)
 val TOURNAMENT_CODES_SHORTCODE_KEY: UniqueKey<TournamentCodesRecord> = Internal.createUniqueKey(TournamentCodes.TOURNAMENT_CODES, DSL.name("tournament_codes_shortcode_key"), arrayOf(TournamentCodes.TOURNAMENT_CODES.SHORTCODE), true)
@@ -91,10 +88,8 @@ val GAME_RESULTS__GAME_RESULTS_LOSER_TEAM_ID_FKEY: ForeignKey<GameResultsRecord,
 val GAME_RESULTS__GAME_RESULTS_WINNER_TEAM_ID_FKEY: ForeignKey<GameResultsRecord, TeamsRecord> = Internal.createForeignKey(GameResults.GAME_RESULTS, DSL.name("game_results_winner_team_id_fkey"), arrayOf(GameResults.GAME_RESULTS.WINNER_TEAM_ID), org.jooq.storage.keys.TEAMS_PKEY, arrayOf(Teams.TEAMS.ID), true)
 val GAMES__GAMES_SERIES_ID_FKEY: ForeignKey<GamesRecord, SeriesRecord> = Internal.createForeignKey(Games.GAMES, DSL.name("games_series_id_fkey"), arrayOf(Games.GAMES.SERIES_ID), org.jooq.storage.keys.SERIES_PKEY, arrayOf(Series.SERIES.ID), true)
 val GAMES__GAMES_TOURNAMENT_CODE_ID_FKEY: ForeignKey<GamesRecord, TournamentCodesRecord> = Internal.createForeignKey(Games.GAMES, DSL.name("games_tournament_code_id_fkey"), arrayOf(Games.GAMES.TOURNAMENT_CODE_ID), org.jooq.storage.keys.TOURNAMENT_CODES_PKEY, arrayOf(TournamentCodes.TOURNAMENT_CODES.ID), true)
-val PLAYERS_TO_EVENT__PLAYERS_TO_EVENT_EVENT_FKEY: ForeignKey<PlayersToEventRecord, EventsRecord> = Internal.createForeignKey(PlayersToEvent.PLAYERS_TO_EVENT, DSL.name("players_to_event_event_fkey"), arrayOf(PlayersToEvent.PLAYERS_TO_EVENT.EVENT_ID), org.jooq.storage.keys.EVENTS_PKEY, arrayOf(Events.EVENTS.ID), true)
-val PLAYERS_TO_EVENT__PLAYERS_TO_EVENT_PLAYER_FKEY: ForeignKey<PlayersToEventRecord, PlayersRecord> = Internal.createForeignKey(PlayersToEvent.PLAYERS_TO_EVENT, DSL.name("players_to_event_player_fkey"), arrayOf(PlayersToEvent.PLAYERS_TO_EVENT.PLAYER_ID), org.jooq.storage.keys.PLAYERS_PKEY, arrayOf(Players.PLAYERS.ID), true)
 val PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_PLAYER_FKEY: ForeignKey<PlayersToTeamRecord, PlayersRecord> = Internal.createForeignKey(PlayersToTeam.PLAYERS_TO_TEAM, DSL.name("players_to_team_player_fkey"), arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.PLAYER_ID), org.jooq.storage.keys.PLAYERS_PKEY, arrayOf(Players.PLAYERS.ID), true)
-val PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_FKEY: ForeignKey<PlayersToTeamRecord, TeamsRecord> = Internal.createForeignKey(PlayersToTeam.PLAYERS_TO_TEAM, DSL.name("players_to_team_team_fkey"), arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.TEAM_ID), org.jooq.storage.keys.TEAMS_PKEY, arrayOf(Teams.TEAMS.ID), true)
+val PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_EVENT_FKEY: ForeignKey<PlayersToTeamRecord, TeamEventsRecord> = Internal.createForeignKey(PlayersToTeam.PLAYERS_TO_TEAM, DSL.name("players_to_team_team_event_fkey"), arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.TEAM_ID, PlayersToTeam.PLAYERS_TO_TEAM.EVENT_ID), org.jooq.storage.keys.TEAM_EVENTS_PKEY, arrayOf(TeamEvents.TEAM_EVENTS.TEAM_ID, TeamEvents.TEAM_EVENTS.EVENT_ID), true)
 val RIOT_ACCOUNTS__RIOT_ACCOUNTS_PLAYER_ID_FKEY: ForeignKey<RiotAccountsRecord, PlayersRecord> = Internal.createForeignKey(RiotAccounts.RIOT_ACCOUNTS, DSL.name("riot_accounts_player_id_fkey"), arrayOf(RiotAccounts.RIOT_ACCOUNTS.PLAYER_ID), org.jooq.storage.keys.PLAYERS_PKEY, arrayOf(Players.PLAYERS.ID), true)
 val RIOT_MATCH_DATA__RIOT_MATCH_DATA_GAME_ID_FKEY: ForeignKey<RiotMatchDataRecord, GamesRecord> = Internal.createForeignKey(RiotMatchData.RIOT_MATCH_DATA, DSL.name("riot_match_data_game_id_fkey"), arrayOf(RiotMatchData.RIOT_MATCH_DATA.GAME_ID), org.jooq.storage.keys.GAMES_PKEY, arrayOf(Games.GAMES.ID), true)
 val SERIES__SERIES_EVENT_ID_FKEY: ForeignKey<SeriesRecord, EventsRecord> = Internal.createForeignKey(Series.SERIES, DSL.name("series_event_id_fkey"), arrayOf(Series.SERIES.EVENT_ID), org.jooq.storage.keys.EVENTS_PKEY, arrayOf(Events.EVENTS.ID), true)
@@ -102,9 +97,10 @@ val SERIES_RESULTS__SERIES_RESULTS_LOSER_TEAM_ID_FKEY: ForeignKey<SeriesResultsR
 val SERIES_RESULTS__SERIES_RESULTS_SERIES_ID_FKEY: ForeignKey<SeriesResultsRecord, SeriesRecord> = Internal.createForeignKey(SeriesResults.SERIES_RESULTS, DSL.name("series_results_series_id_fkey"), arrayOf(SeriesResults.SERIES_RESULTS.SERIES_ID), org.jooq.storage.keys.SERIES_PKEY, arrayOf(Series.SERIES.ID), true)
 val SERIES_RESULTS__SERIES_RESULTS_WINNER_TEAM_ID_FKEY: ForeignKey<SeriesResultsRecord, TeamsRecord> = Internal.createForeignKey(SeriesResults.SERIES_RESULTS, DSL.name("series_results_winner_team_id_fkey"), arrayOf(SeriesResults.SERIES_RESULTS.WINNER_TEAM_ID), org.jooq.storage.keys.TEAMS_PKEY, arrayOf(Teams.TEAMS.ID), true)
 val SESSIONS__SESSIONS_USER_ID_FKEY: ForeignKey<SessionsRecord, UsersRecord> = Internal.createForeignKey(Sessions.SESSIONS, DSL.name("sessions_user_id_fkey"), arrayOf(Sessions.SESSIONS.USER_ID), org.jooq.storage.keys.USERS_PKEY, arrayOf(Users.USERS.ID), true)
+val TEAM_EVENTS__TEAM_EVENTS_EVENT_ID_FKEY: ForeignKey<TeamEventsRecord, EventsRecord> = Internal.createForeignKey(TeamEvents.TEAM_EVENTS, DSL.name("team_events_event_id_fkey"), arrayOf(TeamEvents.TEAM_EVENTS.EVENT_ID), org.jooq.storage.keys.EVENTS_PKEY, arrayOf(Events.EVENTS.ID), true)
+val TEAM_EVENTS__TEAM_EVENTS_TEAM_ID_FKEY: ForeignKey<TeamEventsRecord, TeamsRecord> = Internal.createForeignKey(TeamEvents.TEAM_EVENTS, DSL.name("team_events_team_id_fkey"), arrayOf(TeamEvents.TEAM_EVENTS.TEAM_ID), org.jooq.storage.keys.TEAMS_PKEY, arrayOf(Teams.TEAMS.ID), true)
 val TEAM_TO_SERIES__TEAM_TO_SERIES_SERIES_ID_FKEY: ForeignKey<TeamToSeriesRecord, SeriesRecord> = Internal.createForeignKey(TeamToSeries.TEAM_TO_SERIES, DSL.name("team_to_series_series_id_fkey"), arrayOf(TeamToSeries.TEAM_TO_SERIES.SERIES_ID), org.jooq.storage.keys.SERIES_PKEY, arrayOf(Series.SERIES.ID), true)
 val TEAM_TO_SERIES__TEAM_TO_SERIES_TEAM_ID_FKEY: ForeignKey<TeamToSeriesRecord, TeamsRecord> = Internal.createForeignKey(TeamToSeries.TEAM_TO_SERIES, DSL.name("team_to_series_team_id_fkey"), arrayOf(TeamToSeries.TEAM_TO_SERIES.TEAM_ID), org.jooq.storage.keys.TEAMS_PKEY, arrayOf(Teams.TEAMS.ID), true)
-val TEAMS__TEAMS_EVENT_ID_FKEY: ForeignKey<TeamsRecord, EventsRecord> = Internal.createForeignKey(Teams.TEAMS, DSL.name("teams_event_id_fkey"), arrayOf(Teams.TEAMS.EVENT_ID), org.jooq.storage.keys.EVENTS_PKEY, arrayOf(Events.EVENTS.ID), true)
 val TOURNAMENT_CODES__TOURNAMENT_CODES_BLUE_TEAM_ID_FKEY: ForeignKey<TournamentCodesRecord, TeamsRecord> = Internal.createForeignKey(TournamentCodes.TOURNAMENT_CODES, DSL.name("tournament_codes_blue_team_id_fkey"), arrayOf(TournamentCodes.TOURNAMENT_CODES.BLUE_TEAM_ID), org.jooq.storage.keys.TEAMS_PKEY, arrayOf(Teams.TEAMS.ID), true)
 val TOURNAMENT_CODES__TOURNAMENT_CODES_RED_TEAM_ID_FKEY: ForeignKey<TournamentCodesRecord, TeamsRecord> = Internal.createForeignKey(TournamentCodes.TOURNAMENT_CODES, DSL.name("tournament_codes_red_team_id_fkey"), arrayOf(TournamentCodes.TOURNAMENT_CODES.RED_TEAM_ID), org.jooq.storage.keys.TEAMS_PKEY, arrayOf(Teams.TEAMS.ID), true)
 val TOURNAMENT_CODES__TOURNAMENT_CODES_SERIES_ID_FKEY: ForeignKey<TournamentCodesRecord, SeriesRecord> = Internal.createForeignKey(TournamentCodes.TOURNAMENT_CODES, DSL.name("tournament_codes_series_id_fkey"), arrayOf(TournamentCodes.TOURNAMENT_CODES.SERIES_ID), org.jooq.storage.keys.SERIES_PKEY, arrayOf(Series.SERIES.ID), true)

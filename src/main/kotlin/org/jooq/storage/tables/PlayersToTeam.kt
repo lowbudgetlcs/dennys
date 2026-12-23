@@ -4,6 +4,8 @@
 package org.jooq.storage.tables
 
 
+import java.time.Instant
+
 import kotlin.collections.Collection
 import kotlin.collections.List
 
@@ -11,6 +13,7 @@ import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
 import org.jooq.Identity
+import org.jooq.Index
 import org.jooq.InverseForeignKey
 import org.jooq.Name
 import org.jooq.Path
@@ -30,12 +33,12 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.indexes.PLAYERS_TO_TEAM_ACTIVE_KEY
 import org.jooq.storage.keys.PLAYERS_TO_TEAM_PKEY
-import org.jooq.storage.keys.PLAYERS_TO_TEAM_UNIQUE
 import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_PLAYER_FKEY
-import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_FKEY
+import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_EVENT_FKEY
 import org.jooq.storage.tables.Players.PlayersPath
-import org.jooq.storage.tables.Teams.TeamsPath
+import org.jooq.storage.tables.TeamEvents.TeamEventsPath
 import org.jooq.storage.tables.records.PlayersToTeamRecord
 
 
@@ -91,6 +94,21 @@ open class PlayersToTeam(
      */
     val TEAM_ID: TableField<PlayersToTeamRecord, Int?> = createField(DSL.name("team_id"), SQLDataType.INTEGER.nullable(false), this, "")
 
+    /**
+     * The column <code>dennys.players_to_team.event_id</code>.
+     */
+    val EVENT_ID: TableField<PlayersToTeamRecord, Int?> = createField(DSL.name("event_id"), SQLDataType.INTEGER.nullable(false), this, "")
+
+    /**
+     * The column <code>dennys.players_to_team.joined_at</code>.
+     */
+    val JOINED_AT: TableField<PlayersToTeamRecord, Instant?> = createField(DSL.name("joined_at"), SQLDataType.INSTANT.nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.INSTANT)), this, "")
+
+    /**
+     * The column <code>dennys.players_to_team.left_at</code>.
+     */
+    val LEFT_AT: TableField<PlayersToTeamRecord, Instant?> = createField(DSL.name("left_at"), SQLDataType.INSTANT, this, "")
+
     private constructor(alias: Name, aliased: Table<PlayersToTeamRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<PlayersToTeamRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<PlayersToTeamRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -123,10 +141,10 @@ open class PlayersToTeam(
         override fun `as`(alias: Table<*>): PlayersToTeamPath = PlayersToTeamPath(alias.qualifiedName, this)
     }
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
+    override fun getIndexes(): List<Index> = listOf(PLAYERS_TO_TEAM_ACTIVE_KEY)
     override fun getIdentity(): Identity<PlayersToTeamRecord, Int?> = super.getIdentity() as Identity<PlayersToTeamRecord, Int?>
     override fun getPrimaryKey(): UniqueKey<PlayersToTeamRecord> = PLAYERS_TO_TEAM_PKEY
-    override fun getUniqueKeys(): List<UniqueKey<PlayersToTeamRecord>> = listOf(PLAYERS_TO_TEAM_UNIQUE)
-    override fun getReferences(): List<ForeignKey<PlayersToTeamRecord, *>> = listOf(PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_PLAYER_FKEY, PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_FKEY)
+    override fun getReferences(): List<ForeignKey<PlayersToTeamRecord, *>> = listOf(PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_PLAYER_FKEY, PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_EVENT_FKEY)
 
     private lateinit var _players: PlayersPath
 
@@ -143,20 +161,20 @@ open class PlayersToTeam(
     val players: PlayersPath
         get(): PlayersPath = players()
 
-    private lateinit var _teams: TeamsPath
+    private lateinit var _teamEvents: TeamEventsPath
 
     /**
-     * Get the implicit join path to the <code>dennys.teams</code> table.
+     * Get the implicit join path to the <code>dennys.team_events</code> table.
      */
-    fun teams(): TeamsPath {
-        if (!this::_teams.isInitialized)
-            _teams = TeamsPath(this, PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_FKEY, null)
+    fun teamEvents(): TeamEventsPath {
+        if (!this::_teamEvents.isInitialized)
+            _teamEvents = TeamEventsPath(this, PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_EVENT_FKEY, null)
 
-        return _teams;
+        return _teamEvents;
     }
 
-    val teams: TeamsPath
-        get(): TeamsPath = teams()
+    val teamEvents: TeamEventsPath
+        get(): TeamEventsPath = teamEvents()
     override fun `as`(alias: String): PlayersToTeam = PlayersToTeam(DSL.name(alias), this)
     override fun `as`(alias: Name): PlayersToTeam = PlayersToTeam(alias, this)
     override fun `as`(alias: Table<*>): PlayersToTeam = PlayersToTeam(alias.qualifiedName, this)

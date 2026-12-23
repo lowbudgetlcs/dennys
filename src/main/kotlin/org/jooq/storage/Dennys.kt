@@ -16,13 +16,13 @@ import org.jooq.storage.tables.GameResults
 import org.jooq.storage.tables.Games
 import org.jooq.storage.tables.PlayerGameStatsV1
 import org.jooq.storage.tables.Players
-import org.jooq.storage.tables.PlayersToEvent
 import org.jooq.storage.tables.PlayersToTeam
 import org.jooq.storage.tables.RiotAccounts
 import org.jooq.storage.tables.RiotMatchData
 import org.jooq.storage.tables.Series
 import org.jooq.storage.tables.SeriesResults
 import org.jooq.storage.tables.Sessions
+import org.jooq.storage.tables.TeamEvents
 import org.jooq.storage.tables.TeamGameStatsV1
 import org.jooq.storage.tables.TeamToSeries
 import org.jooq.storage.tables.Teams
@@ -79,11 +79,6 @@ open class Dennys : SchemaImpl("dennys", DefaultCatalog.DEFAULT_CATALOG) {
     val PLAYERS: Players get() = Players.PLAYERS
 
     /**
-     * The table <code>dennys.players_to_event</code>.
-     */
-    val PLAYERS_TO_EVENT: PlayersToEvent get() = PlayersToEvent.PLAYERS_TO_EVENT
-
-    /**
      * The table <code>dennys.players_to_team</code>.
      */
     val PLAYERS_TO_TEAM: PlayersToTeam get() = PlayersToTeam.PLAYERS_TO_TEAM
@@ -112,6 +107,11 @@ open class Dennys : SchemaImpl("dennys", DefaultCatalog.DEFAULT_CATALOG) {
      * The table <code>dennys.sessions</code>.
      */
     val SESSIONS: Sessions get() = Sessions.SESSIONS
+
+    /**
+     * The table <code>dennys.team_events</code>.
+     */
+    val TEAM_EVENTS: TeamEvents get() = TeamEvents.TEAM_EVENTS
 
     /**
      * The table <code>dennys.team_game_stats_v1</code>.
@@ -148,13 +148,13 @@ open class Dennys : SchemaImpl("dennys", DefaultCatalog.DEFAULT_CATALOG) {
         Games.GAMES,
         PlayerGameStatsV1.PLAYER_GAME_STATS_V1,
         Players.PLAYERS,
-        PlayersToEvent.PLAYERS_TO_EVENT,
         PlayersToTeam.PLAYERS_TO_TEAM,
         RiotAccounts.RIOT_ACCOUNTS,
         RiotMatchData.RIOT_MATCH_DATA,
         Series.SERIES,
         SeriesResults.SERIES_RESULTS,
         Sessions.SESSIONS,
+        TeamEvents.TEAM_EVENTS,
         TeamGameStatsV1.TEAM_GAME_STATS_V1,
         TeamToSeries.TEAM_TO_SERIES,
         Teams.TEAMS,

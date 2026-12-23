@@ -9,7 +9,10 @@ import com.lowbudgetlcs.api.dto.teams.toNewTeam
 import com.lowbudgetlcs.api.dto.teams.toQuery
 import com.lowbudgetlcs.api.dto.teams.toTeamUpdate
 import com.lowbudgetlcs.api.requireScope
+import com.lowbudgetlcs.domain.InvalidRequestException
 import com.lowbudgetlcs.domain.auth.models.Scope
+import com.lowbudgetlcs.domain.event.models.toEventId
+import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.toPlayerId
 import com.lowbudgetlcs.domain.team.ITeamService
 import com.lowbudgetlcs.domain.team.models.toTeamId
@@ -44,7 +47,7 @@ fun Route.teamRoutesV1(teamService: ITeamService) {
                 call.respond(team.toDto())
             }
             get<TeamResources.ByIdPlayers> { route ->
-                val team = teamService.getTeamWithPlayers(route.teamId.toTeamId())
+                val team = teamService.getTeamWithPlayers(route.teamId.toTeamId(), requireEventId(route.eventId))
                 call.respond(team.toDto())
             }
         }
@@ -64,15 +67,19 @@ fun Route.teamRoutesV1(teamService: ITeamService) {
                 val dto = call.receive<TeamPlayerLinkRequestDto>()
                 logger.debug(dto.toString())
                 val teamId = route.teamId.toTeamId()
-                val team = teamService.addPlayerToTeam(dto.playerId.toPlayerId(), teamId)
+                val team = teamService.addPlayerToTeam(dto.playerId.toPlayerId(), teamId, dto.eventId.toEventId())
                 call.respond(team.toDto())
             }
             delete<TeamResources.ByIdPlayersById> { route ->
                 val teamId = route.teamId.toTeamId()
                 val playerId = route.playerId.toPlayerId()
-                val team = teamService.removePlayerFromTeam(playerId, teamId)
+                val team = teamService.removePlayerFromTeam(playerId, teamId, requireEventId(route.eventId))
                 call.respond(team.toDto())
             }
         }
     }
 }
+
+// Optional in the resource, because Ktor answers 404 when a required query parameter is missing.
+private fun requireEventId(eventId: Int?): EventId =
+    eventId?.toEventId() ?: throw InvalidRequestException("`eventId` is required.")

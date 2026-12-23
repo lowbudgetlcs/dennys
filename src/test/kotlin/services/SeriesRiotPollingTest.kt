@@ -165,8 +165,8 @@ class SeriesRiotPollingTest :
             coEvery { f.gateway.getGames(any()) } returns emptyList()
             coEvery { f.gateway.getCode(any(), capture(options)) } returns RiotShortcodeDto(listOf(CB_SHORTCODE))
             f.withSeries()
-            every { f.teamRepo.getById(CB_BLUE) } returns Team(CB_BLUE, "Blue".toTeamName(), null, CB_EVENT_ID)
-            every { f.teamRepo.getById(CB_RED) } returns Team(CB_RED, "Red".toTeamName(), null, CB_EVENT_ID)
+            every { f.teamRepo.getById(CB_BLUE) } returns Team(CB_BLUE, "Blue".toTeamName(), null)
+            every { f.teamRepo.getById(CB_RED) } returns Team(CB_RED, "Red".toTeamName(), null)
             every { f.eventRepo.getById(CB_EVENT_ID) } returns f.event
             every { f.codeRepo.insert(any(), any()) } returns f.code
 

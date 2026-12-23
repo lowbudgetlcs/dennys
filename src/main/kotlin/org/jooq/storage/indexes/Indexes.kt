@@ -7,6 +7,7 @@ package org.jooq.storage.indexes
 import org.jooq.Index
 import org.jooq.impl.DSL
 import org.jooq.impl.Internal
+import org.jooq.storage.tables.PlayersToTeam
 import org.jooq.storage.tables.Series
 import org.jooq.storage.tables.Sessions
 
@@ -16,5 +17,6 @@ import org.jooq.storage.tables.Sessions
 // INDEX definitions
 // -------------------------------------------------------------------------
 
+val PLAYERS_TO_TEAM_ACTIVE_KEY: Index = Internal.createIndex(DSL.name("players_to_team_active_key"), PlayersToTeam.PLAYERS_TO_TEAM, arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.PLAYER_ID, PlayersToTeam.PLAYERS_TO_TEAM.EVENT_ID), true)
 val SERIES_SCHEDULED_AT_IDX: Index = Internal.createIndex(DSL.name("series_scheduled_at_idx"), Series.SERIES, arrayOf(Series.SERIES.SCHEDULED_AT), false)
 val SESSIONS_USER_ID_IDX: Index = Internal.createIndex(DSL.name("sessions_user_id_idx"), Sessions.SESSIONS, arrayOf(Sessions.SESSIONS.USER_ID), false)

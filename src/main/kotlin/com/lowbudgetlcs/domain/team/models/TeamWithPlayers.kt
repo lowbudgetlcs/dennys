@@ -5,10 +5,11 @@ import com.lowbudgetlcs.domain.player.models.Player
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
 
+/** A team with its roster in one event. */
 data class TeamWithPlayers(
     val id: TeamId,
     val name: TeamName,
     val logo: String?,
-    val eventId: EventId?,
+    val eventId: EventId,
     val players: List<Player>,
 )
