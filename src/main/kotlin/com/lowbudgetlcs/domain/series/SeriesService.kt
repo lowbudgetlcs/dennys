@@ -79,6 +79,9 @@ class SeriesService(
         logger.debug("Creating new series...")
         logger.debug(series.toString())
         require(series.totalGames > 0) { "A series must contain at least 1 game." }
+        require(
+            series.participantIds.first != series.participantIds.second,
+        ) { "A team can't play a series against itself." }
         val validate = { id: TeamId ->
             logger.debug("Validating team '$id' exists and is participating in event '${series.eventId}'...")
             teamRepo.getById(id) ?: throw NoSuchElementException("Team with id $id not found")

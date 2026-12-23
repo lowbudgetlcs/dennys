@@ -10,6 +10,7 @@ import com.lowbudgetlcs.domain.event.models.toRiotTournamentId
 import com.lowbudgetlcs.domain.event.models.types.EventStage
 import com.lowbudgetlcs.domain.event.models.types.EventStatus
 import com.lowbudgetlcs.domain.eventgroup.EventGroupService
+import com.lowbudgetlcs.domain.eventgroup.models.EventGroupUpdate
 import com.lowbudgetlcs.domain.eventgroup.models.NewEventGroup
 import com.lowbudgetlcs.domain.eventgroup.models.toEventGroup
 import com.lowbudgetlcs.domain.eventgroup.models.toEventGroupId
@@ -152,5 +153,21 @@ class EventGroupServiceTest :
                 EventGroupService(groupRepo, events, mockk()).removeEvent(9.toEventGroupId(), event.id)
             }
             verify(exactly = 0) { events.update(any(), any()) }
+        }
+
+        test("patchEventGroup() lets a group keep its own name, but not take another's") {
+            val groups = mockk<IEventGroupRepository>()
+            val other = expectedGroup.copy(id = 9.toEventGroupId(), name = "Other".toEventGroupName())
+            every { groups.getById(expectedGroup.id) } returns expectedGroup
+            every { groups.getByName(expectedGroup.name) } returns expectedGroup
+            every { groups.getByName(other.name) } returns other
+            every { groups.update(expectedGroup) } returns expectedGroup
+            val patching = EventGroupService(groups, eventRepo, mockk())
+
+            patching.patchEventGroup(expectedGroup.id, EventGroupUpdate(expectedGroup.name)) shouldBe expectedGroup
+            shouldThrow<IllegalArgumentException> {
+                patching.patchEventGroup(expectedGroup.id, EventGroupUpdate(other.name))
+            }
+            verify(exactly = 1) { groups.update(any()) }
         }
     })
