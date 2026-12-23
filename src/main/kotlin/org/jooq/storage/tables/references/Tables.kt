@@ -11,13 +11,13 @@ import org.jooq.storage.tables.GameResults
 import org.jooq.storage.tables.Games
 import org.jooq.storage.tables.PlayerGameStatsV1
 import org.jooq.storage.tables.Players
-import org.jooq.storage.tables.PlayersToEvent
 import org.jooq.storage.tables.PlayersToTeam
 import org.jooq.storage.tables.RiotAccounts
 import org.jooq.storage.tables.RiotMatchData
 import org.jooq.storage.tables.Series
 import org.jooq.storage.tables.SeriesResults
 import org.jooq.storage.tables.Sessions
+import org.jooq.storage.tables.TeamEvents
 import org.jooq.storage.tables.TeamGameStatsV1
 import org.jooq.storage.tables.TeamToSeries
 import org.jooq.storage.tables.Teams
@@ -62,11 +62,6 @@ val PLAYER_GAME_STATS_V1: PlayerGameStatsV1 = PlayerGameStatsV1.PLAYER_GAME_STAT
 val PLAYERS: Players = Players.PLAYERS
 
 /**
- * The table <code>dennys.players_to_event</code>.
- */
-val PLAYERS_TO_EVENT: PlayersToEvent = PlayersToEvent.PLAYERS_TO_EVENT
-
-/**
  * The table <code>dennys.players_to_team</code>.
  */
 val PLAYERS_TO_TEAM: PlayersToTeam = PlayersToTeam.PLAYERS_TO_TEAM
@@ -95,6 +90,11 @@ val SERIES_RESULTS: SeriesResults = SeriesResults.SERIES_RESULTS
  * The table <code>dennys.sessions</code>.
  */
 val SESSIONS: Sessions = Sessions.SESSIONS
+
+/**
+ * The table <code>dennys.team_events</code>.
+ */
+val TEAM_EVENTS: TeamEvents = TeamEvents.TEAM_EVENTS
 
 /**
  * The table <code>dennys.team_game_stats_v1</code>.

@@ -1,6 +1,5 @@
 package team
 
-import com.lowbudgetlcs.domain.PatchField
 import com.lowbudgetlcs.domain.event.models.Event
 import com.lowbudgetlcs.domain.event.models.NewEvent
 import com.lowbudgetlcs.domain.event.models.toEventDescription
@@ -8,18 +7,23 @@ import com.lowbudgetlcs.domain.event.models.toEventName
 import com.lowbudgetlcs.domain.event.models.toRiotTournamentId
 import com.lowbudgetlcs.domain.event.models.types.EventStage
 import com.lowbudgetlcs.domain.event.models.types.EventStatus
+import com.lowbudgetlcs.domain.player.models.NewPlayer
+import com.lowbudgetlcs.domain.player.models.Player
+import com.lowbudgetlcs.domain.player.models.toPlayerName
 import com.lowbudgetlcs.domain.team.models.NewTeam
 import com.lowbudgetlcs.domain.team.models.Team
-import com.lowbudgetlcs.domain.team.models.TeamUpdate
 import com.lowbudgetlcs.domain.team.models.toTeamName
 import com.lowbudgetlcs.repositories.event.EventRepository
+import com.lowbudgetlcs.repositories.player.PlayerRepository
 import com.lowbudgetlcs.repositories.team.TeamRepository
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
-import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.jooq.SQLDialect
+import org.jooq.exception.DataAccessException
 import org.jooq.impl.DSL
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.MountableFile
@@ -36,32 +40,71 @@ class TeamAndEventRepositoryTest :
         val dslContext = DSL.using(ds, SQLDialect.POSTGRES)
         val eventRepo = EventRepository(dslContext)
         val teamRepo = TeamRepository(dslContext)
-        // Data
+        val playerRepo = PlayerRepository(dslContext)
         val now = Instant.now().truncatedTo(ChronoUnit.MICROS)
-        lateinit var event: Event
+        lateinit var season1: Event
+        lateinit var season2: Event
         lateinit var team: Team
+        lateinit var player: Player
 
-        beforeSpec {
-            event = eventRepo.insert(
+        fun insertEvent(name: String) =
+            eventRepo.insert(
                 NewEvent(
-                    name = "Season 1".toEventName(),
-                    description = "The first season".toEventDescription(),
+                    name = name.toEventName(),
+                    description = "".toEventDescription(),
                     startDate = now,
                     endDate = now.plusSeconds(604_800L),
                     status = EventStatus.ACTIVE,
                     eventStages = setOf(EventStage.REGULAR_SEASON),
                 ),
                 12345.toRiotTournamentId(),
-            ) ?: throw Exception("Failed to insert initial event.")
+            )!!
 
-            team =
-                teamRepo.insert(NewTeam("Test Team".toTeamName())) ?: throw Exception("Failed to insert initial team.")
+        beforeSpec {
+            season1 = insertEvent("Season 1")
+            season2 = insertEvent("Season 2")
+            team = teamRepo.insert(NewTeam("Test Team".toTeamName()))!!
+            player = playerRepo.insert(NewPlayer("ruuffian".toPlayerName()))!!
         }
 
-        "add team to event" {
-            val t = teamRepo.update(team, TeamUpdate(eventId = PatchField.Value(event.id)))
-            t.shouldNotBeNull()
-            t.id shouldBe team.id
-            t.eventId shouldBe event.id
+        "a team stays in its old event when it enters a new one, and entering twice changes nothing" {
+            teamRepo.addToEvent(team.id, season1.id)
+            teamRepo.addToEvent(team.id, season2.id)
+            teamRepo.addToEvent(team.id, season2.id)
+
+            teamRepo.getByEventId(season1.id) shouldBe listOf(team)
+            teamRepo.getByEventId(season2.id) shouldBe listOf(team)
+            teamRepo.isInEvent(team.id, season1.id) shouldBe true
+        }
+
+        "each event has its own roster" {
+            teamRepo.insertPlayerTeamLink(team.id, season1.id, player.id)
+            playerRepo.getRoster(team.id, season1.id) shouldBe listOf(player)
+            playerRepo.getRoster(team.id, season2.id).shouldBeEmpty()
+
+            teamRepo.insertPlayerTeamLink(team.id, season2.id, player.id)
+            teamRepo.getByPlayerId(player.id) shouldBe listOf(team)
+
+            teamRepo.deletePlayerTeamLink(team.id, season2.id, player.id) shouldBe true
+            teamRepo.deletePlayerTeamLink(team.id, season2.id, player.id) shouldBe false
+            playerRepo.getRoster(team.id, season1.id) shouldBe listOf(player)
+        }
+
+        "a player cannot join the roster of a team that is not in the event" {
+            val outsiders = teamRepo.insert(NewTeam("Outsiders".toTeamName()))!!
+            shouldThrow<DataAccessException> {
+                teamRepo.insertPlayerTeamLink(outsiders.id, season1.id, player.id)
+            }
+        }
+
+        "leaving an event leaves the other events alone" {
+            teamRepo.removeFromEvent(team.id, season2.id) shouldBe true
+            teamRepo.removeFromEvent(team.id, season2.id) shouldBe false
+            teamRepo.isInEvent(team.id, season1.id) shouldBe true
+        }
+
+        "team names are unique, ignoring case" {
+            teamRepo.getByName("TEST team".toTeamName()) shouldBe team
+            shouldThrow<DataAccessException> { teamRepo.insert(NewTeam("test TEAM".toTeamName())) }
         }
     })

@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.repositories.player
 
+import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.NewPlayer
 import com.lowbudgetlcs.domain.player.models.Player
 import com.lowbudgetlcs.domain.player.models.PlayerUpdate
@@ -17,7 +18,10 @@ interface IPlayerRepository {
 
     fun getByDiscordId(discordId: DiscordId): Player?
 
-    fun getByTeamId(teamId: TeamId): List<Player>
+    fun getRoster(
+        teamId: TeamId,
+        eventId: EventId,
+    ): List<Player>
 
     fun insert(newPlayer: NewPlayer): Player?
 

@@ -4,6 +4,8 @@
 package org.jooq.storage.tables.records
 
 
+import java.time.Instant
+
 import org.jooq.Record1
 import org.jooq.impl.UpdatableRecordImpl
 import org.jooq.storage.tables.PlayersToTeam
@@ -27,6 +29,18 @@ open class PlayersToTeamRecord() : UpdatableRecordImpl<PlayersToTeamRecord>(Play
         set(value): Unit = set(2, value)
         get(): Int? = get(2) as Int?
 
+    open var eventId: Int?
+        set(value): Unit = set(3, value)
+        get(): Int? = get(3) as Int?
+
+    open var joinedAt: Instant?
+        set(value): Unit = set(4, value)
+        get(): Instant? = get(4) as Instant?
+
+    open var leftAt: Instant?
+        set(value): Unit = set(5, value)
+        get(): Instant? = get(5) as Instant?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -36,10 +50,13 @@ open class PlayersToTeamRecord() : UpdatableRecordImpl<PlayersToTeamRecord>(Play
     /**
      * Create a detached, initialised PlayersToTeamRecord
      */
-    constructor(id: Int? = null, playerId: Int? = null, teamId: Int? = null): this() {
+    constructor(id: Int? = null, playerId: Int? = null, teamId: Int? = null, eventId: Int? = null, joinedAt: Instant? = null, leftAt: Instant? = null): this() {
         this.id = id
         this.playerId = playerId
         this.teamId = teamId
+        this.eventId = eventId
+        this.joinedAt = joinedAt
+        this.leftAt = leftAt
         resetChangedOnNotNull()
     }
 }

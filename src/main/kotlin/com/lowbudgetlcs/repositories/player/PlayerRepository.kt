@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.repositories.player
 
+import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.NewPlayer
 import com.lowbudgetlcs.domain.player.models.Player
 import com.lowbudgetlcs.domain.player.models.PlayerUpdate
@@ -27,11 +28,15 @@ class PlayerRepository(
     override fun getByDiscordId(discordId: DiscordId): Player? =
         selectPlayers().where(PLAYERS.DISCORD_ID.eq(discordId.value)).fetchOne(::rowToPlayer)
 
-    override fun getByTeamId(teamId: TeamId): List<Player> =
+    override fun getRoster(
+        teamId: TeamId,
+        eventId: EventId,
+    ): List<Player> =
         dsl
             .select(PLAYERS.ID, PLAYERS.NAME, PLAYERS.DISCORD_ID)
             .from(PLAYERS.innerJoin(PLAYERS_TO_TEAM).on(PLAYERS.ID.eq(PLAYERS_TO_TEAM.PLAYER_ID)))
             .where(PLAYERS_TO_TEAM.TEAM_ID.eq(teamId.value))
+            .and(PLAYERS_TO_TEAM.EVENT_ID.eq(eventId.value))
             .fetch()
             .mapNotNull(::rowToPlayer)
 

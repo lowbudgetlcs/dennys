@@ -115,8 +115,8 @@ private class ErrorFixture {
         every { seriesRepo.getById(ERR_SERIES_ID) } returns series
         every { codeRepo.getBySeriesId(ERR_SERIES_ID) } returns emptyList()
         every { gameRepo.getBySeriesId(ERR_SERIES_ID) } returns emptyList()
-        every { teamRepo.getById(LEFT) } returns Team(LEFT, "Left".toTeamName(), null, ERR_EVENT_ID)
-        every { teamRepo.getById(RIGHT) } returns Team(RIGHT, "Right".toTeamName(), null, ERR_EVENT_ID)
+        every { teamRepo.getById(LEFT) } returns Team(LEFT, "Left".toTeamName(), null)
+        every { teamRepo.getById(RIGHT) } returns Team(RIGHT, "Right".toTeamName(), null)
         every { eventRepo.getById(ERR_EVENT_ID) } returns event
     }
 

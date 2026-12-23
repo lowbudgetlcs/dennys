@@ -87,6 +87,18 @@ BEGIN
                          'player_vision', 'player_pings', 'player_farming');
   IF n <> 0 THEN RAISE EXCEPTION 'V018 left % of the V001 stats tables', n; END IF;
 
+  SELECT count(*) INTO n FROM teams;
+  IF n <> 39 THEN RAISE EXCEPTION 'V024 should merge 40 teams into 39, found %', n; END IF;
+
+  SELECT count(*) INTO n FROM team_events;
+  IF n <> 40 THEN RAISE EXCEPTION 'expected 40 team_events, found %', n; END IF;
+
+  SELECT count(*) INTO n FROM team_events WHERE team_id = 1 AND event_id IN (1, 2);
+  IF n <> 2 THEN RAISE EXCEPTION 'the returning team is in % of its 2 events', n; END IF;
+
+  SELECT count(*) INTO n FROM (SELECT 1 FROM team_to_series GROUP BY series_id HAVING count(*) = 2) s;
+  IF n <> 1320 THEN RAISE EXCEPTION 'expected 1320 series with both teams, found %', n; END IF;
+
   SELECT count(*) INTO n FROM users
     WHERE (username = 'rehearsal_admin' AND roles = ARRAY['ADMIN'] AND is_active)
        OR (username = 'rehearsal_organizer' AND roles = ARRAY['ORGANIZER'] AND is_active)

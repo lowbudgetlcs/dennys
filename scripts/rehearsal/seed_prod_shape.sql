@@ -13,8 +13,9 @@ INSERT INTO events (id, name, riot_tournament_id, start_date, end_date, event_gr
   (3, 'Season 16', 1601, '2026-01-05T00:00:00Z', '2026-05-31T00:00:00Z', 1, 'COMPLETED'),
   (4, 'Season 17', 1701, now() - interval '7 days', now() + interval '90 days', 1, 'ACTIVE');
 
+-- Team 1 returns for a second season as team 11, as prod's teams did before V024.
 INSERT INTO teams (id, name, event_id)
-SELECT n, 'Team ' || n, ((n - 1) / 10) + 1
+SELECT n, 'Team ' || CASE n WHEN 11 THEN 1 ELSE n END, ((n - 1) / 10) + 1
 FROM generate_series(1, 40) AS n;
 
 INSERT INTO series (id, event_id, total_games, stage)
