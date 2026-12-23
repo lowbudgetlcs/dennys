@@ -1,5 +1,6 @@
 package models
 
+import com.lowbudgetlcs.domain.player.models.toDiscordId
 import com.lowbudgetlcs.domain.player.models.toPlayerName
 import com.lowbudgetlcs.domain.player.models.types.PLAYER_NAME_MAX_LENGTH
 import com.lowbudgetlcs.domain.player.models.types.PLAYER_NAME_MIN_LENGTH
@@ -37,5 +38,15 @@ class PlayerTypesTest :
             }
             val name = PlayerName("ruuffian#FUNZ")
             name.value shouldBe "ruuffian#FUNZ"
+        }
+
+        "DiscordId keeps every digit" {
+            "1094302752802361584".toDiscordId().value shouldBe 1094302752802361584L
+        }
+
+        "DiscordId rejects anything but a positive number that fits a Long" {
+            listOf("", "0", "-1", "+1", "abc", "12 3", "<@109430275280236158>", "99999999999999999999").forEach {
+                shouldThrow<IllegalArgumentException> { it.toDiscordId() }
+            }
         }
     })
