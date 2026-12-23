@@ -10,6 +10,8 @@ import com.lowbudgetlcs.domain.player.models.PlayerWithAccounts
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.player.models.types.PlayerName
 import com.lowbudgetlcs.domain.team.ITeamService
+import com.lowbudgetlcs.domain.team.models.NewTeam
+import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.TeamWithPlayers
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
@@ -71,6 +73,23 @@ class TeamRosterRouteTest :
                 client.delete("/team/45/players/7?eventId=29").bodyAsText() shouldContain "\"players\":[]"
             }
             verify(exactly = 1) { service.addPlayerToTeam(PLAYER.id, TEAM, EVENT) }
+        }
+
+        "creating a team passes its logo and event through" {
+            val service = mockk<ITeamService>()
+            val newTeam = NewTeam(ROSTER.name, "logo.png", EVENT)
+            every { service.createTeam(newTeam) } returns Team(TEAM, ROSTER.name, "logo.png")
+
+            testApplication {
+                serve(service)
+                val response =
+                    client.post("/team") {
+                        contentType(ContentType.Application.Json)
+                        setBody("""{"name":"Tree Gang","logo":"logo.png","eventId":29}""")
+                    }
+                response.status shouldBe HttpStatusCode.Created
+                response.bodyAsText() shouldContain "\"logo\":\"logo.png\""
+            }
         }
 
         "the event is required" {

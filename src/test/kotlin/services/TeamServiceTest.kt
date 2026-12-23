@@ -17,6 +17,7 @@ import com.lowbudgetlcs.domain.team.models.toTeamName
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
 import com.lowbudgetlcs.repositories.account.IAccountRepository
+import com.lowbudgetlcs.repositories.event.IEventRepository
 import com.lowbudgetlcs.repositories.player.IPlayerRepository
 import com.lowbudgetlcs.repositories.team.ITeamRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -34,9 +35,10 @@ class TeamServiceTest :
         val teamRepo = mockk<ITeamRepository>(relaxed = false)
         val playerRepo = mockk<IPlayerRepository>(relaxed = false)
         val accountRepo = mockk<IAccountRepository>(relaxed = false)
-        val service = TeamService(teamRepo, playerRepo, accountRepo)
+        val eventRepo = mockk<IEventRepository>(relaxed = false)
+        val service = TeamService(teamRepo, playerRepo, accountRepo, eventRepo)
 
-        beforeTest { clearMocks(teamRepo, playerRepo, accountRepo) }
+        beforeTest { clearMocks(teamRepo, playerRepo, accountRepo, eventRepo) }
 
         "createTeam succeeds for valid input" {
             val newTeam = NewTeam(TeamName("Golden Guardians"), null)
@@ -53,6 +55,15 @@ class TeamServiceTest :
             service.createTeam(newTeam) shouldBe created
 
             verify(exactly = 1) { teamRepo.insert(newTeam) }
+        }
+
+        "createTeam refuses an unknown event, and creates nothing" {
+            val newTeam = NewTeam(TeamName("Golden Guardians"), eventId = EventId(404))
+            every { teamRepo.getByName(newTeam.name) } returns null
+            every { eventRepo.getById(EventId(404)) } returns null
+
+            shouldThrow<NoSuchElementException> { service.createTeam(newTeam) }
+            verify(exactly = 0) { teamRepo.insert(any()) }
         }
 
         "createTeam fails for blank name" {

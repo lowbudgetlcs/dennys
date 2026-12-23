@@ -3,6 +3,7 @@ package com.lowbudgetlcs.api.dto.teams
 import com.lowbudgetlcs.api.dto.UNSET_PATCH_FIELD
 import com.lowbudgetlcs.api.dto.players.toDto
 import com.lowbudgetlcs.domain.PatchField
+import com.lowbudgetlcs.domain.event.models.toEventId
 import com.lowbudgetlcs.domain.team.models.NewTeam
 import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.TeamQuery
@@ -14,6 +15,7 @@ fun NewTeamDto.toNewTeam(): NewTeam =
     NewTeam(
         name = name.toTeamName(),
         logo = logo,
+        eventId = eventId?.toEventId(),
     )
 
 fun TeamFilterParams.toQuery(): TeamQuery =
