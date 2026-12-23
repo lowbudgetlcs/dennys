@@ -2,7 +2,7 @@ package com.lowbudgetlcs.domain.team.models
 
 import com.lowbudgetlcs.domain.PatchField
 import com.lowbudgetlcs.domain.event.models.types.EventId
-import com.lowbudgetlcs.domain.player.models.Player
+import com.lowbudgetlcs.domain.player.models.PlayerWithAccounts
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
 
@@ -14,7 +14,7 @@ fun String.toTeamName(): TeamName = TeamName(this)
 // Class Extensions
 fun Team.toTeamWithPlayers(
     eventId: EventId,
-    players: List<Player>,
+    players: List<PlayerWithAccounts>,
 ): TeamWithPlayers =
     TeamWithPlayers(
         id = this.id,
