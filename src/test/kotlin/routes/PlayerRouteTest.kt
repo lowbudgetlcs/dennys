@@ -43,7 +43,7 @@ private fun ApplicationTestBuilder.serve(
     install(ContentNegotiation) { json() }
     application {
         setupStatusPages()
-        authenticatedRouting(principal) { playerRoutesV1(service) }
+        authenticatedRouting(principal) { playerRoutesV1(service, mockk()) }
     }
 }
 

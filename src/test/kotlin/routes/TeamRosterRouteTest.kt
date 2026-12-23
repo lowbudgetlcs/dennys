@@ -40,7 +40,7 @@ private fun ApplicationTestBuilder.serve(service: ITeamService) {
     install(ContentNegotiation) { json() }
     application {
         setupStatusPages()
-        authenticatedRouting(ADMIN_PRINCIPAL) { teamRoutesV1(service) }
+        authenticatedRouting(ADMIN_PRINCIPAL) { teamRoutesV1(service, mockk()) }
     }
 }
 

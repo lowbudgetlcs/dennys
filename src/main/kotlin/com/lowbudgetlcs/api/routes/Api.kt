@@ -18,6 +18,7 @@ import com.lowbudgetlcs.domain.auth.IAppKeyService
 import com.lowbudgetlcs.domain.auth.IAuthService
 import com.lowbudgetlcs.domain.event.IEventService
 import com.lowbudgetlcs.domain.eventgroup.IEventGroupService
+import com.lowbudgetlcs.domain.history.IHistoryService
 import com.lowbudgetlcs.domain.player.IPlayerService
 import com.lowbudgetlcs.domain.series.ISeriesService
 import com.lowbudgetlcs.domain.stats.IStatsService
@@ -31,6 +32,7 @@ fun Route.apiRoutes() {
     val eventService by inject<IEventService>()
     val teamService by inject<ITeamService>()
     val playerService by inject<IPlayerService>()
+    val historyService by inject<IHistoryService>()
     val accountService by inject<IAccountService>()
     val seriesService by inject<ISeriesService>()
     val eventGroupService by inject<IEventGroupService>()
@@ -44,8 +46,8 @@ fun Route.apiRoutes() {
             callerRateLimit {
                 appBulkhead {
                     eventRoutesV1(eventService = eventService, seriesService = seriesService)
-                    teamRoutesV1(teamService = teamService)
-                    playerRoutesV1(playerService = playerService)
+                    teamRoutesV1(teamService, historyService)
+                    playerRoutesV1(playerService, historyService)
                     accountRoutesV1(accountService = accountService)
                     seriesRoutesV1(
                         seriesService = seriesService,
