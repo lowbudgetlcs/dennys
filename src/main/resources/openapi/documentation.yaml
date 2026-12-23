@@ -2613,7 +2613,7 @@ paths:
             schema:
               $ref: "#/components/schemas/NewTeamDto"
       responses:
-        "200":
+        "201":
           description: Team created
           content:
             application/json:
@@ -2621,6 +2621,12 @@ paths:
                 $ref: "#/components/schemas/TeamDto"
         "400":
           description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Event not found
           content:
             application/json:
               schema:
@@ -4790,8 +4796,9 @@ components:
           example: https://google.com
         eventId:
           type: integer
-          example: 1
           nullable: true
+          description: The event to enter the team in. Leave it out to enter the team later.
+          example: 1
 
     PatchTeamDto:
       type: object

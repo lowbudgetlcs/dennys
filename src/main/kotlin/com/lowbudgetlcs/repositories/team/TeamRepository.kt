@@ -73,14 +73,21 @@ class TeamRepository(
 
     override fun insert(newTeam: NewTeam): Team? {
         val insertedId =
-            dsl
-                .insertInto(TEAMS)
-                .set(TEAMS.NAME, newTeam.name.value)
-                .returning(TEAMS.ID)
-                .fetchOne()
-                ?.get(TEAMS.ID)
-
-        return insertedId?.toTeamId()?.let(::getById)
+            dsl.transactionResult { t ->
+                val tx = t.dsl()
+                val id =
+                    tx
+                        .insertInto(TEAMS)
+                        .set(TEAMS.NAME, newTeam.name.value)
+                        .set(TEAMS.LOGO, newTeam.logo)
+                        .returning(TEAMS.ID)
+                        .fetchOne()
+                        ?.get(TEAMS.ID)
+                        ?.toTeamId()
+                if (id != null && newTeam.eventId != null) insertTeamEvent(tx, id, newTeam.eventId)
+                id
+            }
+        return insertedId?.let(::getById)
     }
 
     override fun update(
@@ -113,14 +120,7 @@ class TeamRepository(
     override fun addToEvent(
         teamId: TeamId,
         eventId: EventId,
-    ) {
-        dsl
-            .insertInto(TEAM_EVENTS)
-            .set(TEAM_EVENTS.TEAM_ID, teamId.value)
-            .set(TEAM_EVENTS.EVENT_ID, eventId.value)
-            .onConflictDoNothing()
-            .execute()
-    }
+    ) = insertTeamEvent(dsl, teamId, eventId)
 
     override fun removeFromEvent(
         teamId: TeamId,
@@ -171,6 +171,19 @@ class TeamRepository(
             .execute() > 0
 
     // Helper functions
+
+    private fun insertTeamEvent(
+        ctx: DSLContext,
+        teamId: TeamId,
+        eventId: EventId,
+    ) {
+        ctx
+            .insertInto(TEAM_EVENTS)
+            .set(TEAM_EVENTS.TEAM_ID, teamId.value)
+            .set(TEAM_EVENTS.EVENT_ID, eventId.value)
+            .onConflictDoNothing()
+            .execute()
+    }
 
     /** A season is an event group; an event without one is a season of its own. */
     private fun DSLContext.selectStintsInSeason(

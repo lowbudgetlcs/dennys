@@ -78,7 +78,7 @@ class HistoryRepositoryTest :
             )
         val teams = TeamRepository(dsl)
         val players = PlayerRepository(dsl)
-        val rosters = TeamService(teams, players, AccountRepository(dsl))
+        val rosters = TeamService(teams, players, AccountRepository(dsl), EventRepository(dsl))
         val history = HistoryService(HistoryRepository(countingDsl), teams, players)
         val start = Instant.now().minusSeconds(3_600)
         lateinit var a: Team
