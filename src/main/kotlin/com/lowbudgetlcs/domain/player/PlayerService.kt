@@ -41,9 +41,9 @@ class PlayerService(
         return player
     }
 
-    override fun getAllPlayersWithAccounts(): List<PlayerWithAccounts> {
+    override fun getAllPlayersWithAccounts(name: String?): List<PlayerWithAccounts> {
         logger.info("Fetching all players with accounts...")
-        val players = playerRepository.getAll()
+        val players = playerRepository.getAll().filter { it.name.value.contains(name.orEmpty(), ignoreCase = true) }
         // One query for every account rather than one per player: this endpoint is unpaginated, so
         // a per-player lookup would grow with the roster.
         val accountsByPlayer = accountRepository.getAll().groupBy { it.playerId }
