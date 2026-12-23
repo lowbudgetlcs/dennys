@@ -2,6 +2,7 @@ package com.lowbudgetlcs.domain.team
 
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.Player
+import com.lowbudgetlcs.domain.player.models.toPlayerWithAccounts
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.team.models.NewTeam
 import com.lowbudgetlcs.domain.team.models.Team
@@ -14,6 +15,7 @@ import com.lowbudgetlcs.domain.team.models.toTeamWithPlayers
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
 import com.lowbudgetlcs.repositories.DatabaseException
+import com.lowbudgetlcs.repositories.account.IAccountRepository
 import com.lowbudgetlcs.repositories.player.IPlayerRepository
 import com.lowbudgetlcs.repositories.team.ITeamRepository
 import org.slf4j.Logger
@@ -22,6 +24,7 @@ import org.slf4j.LoggerFactory
 class TeamService(
     private val teamRepository: ITeamRepository,
     private val playerRepository: IPlayerRepository,
+    private val accountRepository: IAccountRepository,
 ) : ITeamService {
     private val logger: Logger = LoggerFactory.getLogger(this::class.java)
 
@@ -41,7 +44,12 @@ class TeamService(
     ): TeamWithPlayers {
         logger.debug("Getting team by '$id' (with players in event '$eventId')...")
         val team = getTeamInEvent(id, eventId)
-        return team.toTeamWithPlayers(eventId, playerRepository.getRoster(id, eventId))
+        val roster = playerRepository.getRoster(id, eventId)
+        val accountsByPlayer = accountRepository.getByPlayerIds(roster.map { it.id }).groupBy { it.playerId }
+        return team.toTeamWithPlayers(
+            eventId,
+            roster.map { it.toPlayerWithAccounts(accountsByPlayer[it.id].orEmpty()) },
+        )
     }
 
     override fun addPlayerToTeam(

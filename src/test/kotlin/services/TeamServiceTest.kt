@@ -1,6 +1,9 @@
 package services
 
 import com.lowbudgetlcs.domain.PatchField
+import com.lowbudgetlcs.domain.account.models.Account
+import com.lowbudgetlcs.domain.account.models.types.AccountId
+import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.Player
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
@@ -13,6 +16,7 @@ import com.lowbudgetlcs.domain.team.models.toTeamId
 import com.lowbudgetlcs.domain.team.models.toTeamName
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
+import com.lowbudgetlcs.repositories.account.IAccountRepository
 import com.lowbudgetlcs.repositories.player.IPlayerRepository
 import com.lowbudgetlcs.repositories.team.ITeamRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -29,9 +33,10 @@ class TeamServiceTest :
 
         val teamRepo = mockk<ITeamRepository>(relaxed = false)
         val playerRepo = mockk<IPlayerRepository>(relaxed = false)
-        val service = TeamService(teamRepo, playerRepo)
+        val accountRepo = mockk<IAccountRepository>(relaxed = false)
+        val service = TeamService(teamRepo, playerRepo, accountRepo)
 
-        beforeTest { clearMocks(teamRepo, playerRepo) }
+        beforeTest { clearMocks(teamRepo, playerRepo, accountRepo) }
 
         "createTeam succeeds for valid input" {
             val newTeam = NewTeam(TeamName("Golden Guardians"), null)
@@ -127,6 +132,22 @@ class TeamServiceTest :
             shouldThrow<IllegalStateException> { service.patchTeam(other.id, TeamUpdate("lurkers".toTeamName())) }
             service.patchTeam(lurkers.id, TeamUpdate("lurkers".toTeamName())).name.value shouldBe "lurkers"
             verify(exactly = 0) { teamRepo.insert(any()) }
+        }
+
+        "a roster carries each player's own accounts, read in one query" {
+            val team = Team(TeamId(1), "Lurkers".toTeamName(), null)
+            val eventId = EventId(9)
+            val linked = Player(PlayerId(1), PlayerName("linked"))
+            val unlinked = Player(PlayerId(2), PlayerName("unlinked"))
+            val account = Account(AccountId(5), Puuid("p".repeat(78)), linked.id)
+            every { teamRepo.getById(team.id) } returns team
+            every { teamRepo.isInEvent(team.id, eventId) } returns true
+            every { playerRepo.getRoster(team.id, eventId) } returns listOf(linked, unlinked)
+            every { accountRepo.getByPlayerIds(listOf(linked.id, unlinked.id)) } returns listOf(account)
+
+            service.getTeamWithPlayers(team.id, eventId).players.map { it.id to it.accounts } shouldContainExactly
+                listOf(linked.id to listOf(account), unlinked.id to emptyList())
+            verify(exactly = 1) { accountRepo.getByPlayerIds(any()) }
         }
 
         "the roster of a team that is not in the event is not found" {
