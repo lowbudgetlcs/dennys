@@ -13,8 +13,8 @@ interface IPlayerService {
 
     fun getPlayer(id: PlayerId): Player
 
-    /** Every player with their linked accounts attached. */
-    fun getAllPlayersWithAccounts(): List<PlayerWithAccounts>
+    /** Every player with their linked accounts attached, or only those whose name contains [name], ignoring case. */
+    fun getAllPlayersWithAccounts(name: String? = null): List<PlayerWithAccounts>
 
     /** A single player with their linked accounts attached. */
     fun getPlayerWithAccounts(id: PlayerId): PlayerWithAccounts

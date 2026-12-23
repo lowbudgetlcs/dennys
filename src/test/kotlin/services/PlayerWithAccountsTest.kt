@@ -111,6 +111,16 @@ class PlayerWithAccountsTest :
             all.single { it.id == SEIR }.accounts.shouldBeEmpty()
         }
 
+        "the list can be narrowed to names containing a string, ignoring case" {
+            every { playerRepo.getAll() } returns listOf(fullMetal, seir)
+            every { accountRepo.getAll() } returns listOf(accountOf(1, FULL_METAL, '1'))
+
+            val matches = service.getAllPlayersWithAccounts("METAL")
+            matches.map { it.id } shouldContainExactly listOf(FULL_METAL)
+            matches.single().accounts.map { it.id } shouldContainExactly listOf(AccountId(1))
+            service.getAllPlayersWithAccounts("nobody").shouldBeEmpty()
+        }
+
         "accounts are fetched once for the whole list, not once per player" {
             every { playerRepo.getAll() } returns listOf(fullMetal, seir)
             every { accountRepo.getAll() } returns listOf(accountOf(1, FULL_METAL, '1'))
