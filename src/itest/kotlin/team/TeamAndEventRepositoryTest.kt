@@ -67,6 +67,17 @@ class TeamAndEventRepositoryTest :
             player = playerRepo.insert(NewPlayer("ruuffian".toPlayerName()))!!
         }
 
+        "a team is created with its logo and event, or with neither" {
+            val entered = teamRepo.insert(NewTeam("Entered".toTeamName(), "logo.png", season1.id))!!
+            entered.logo shouldBe "logo.png"
+            teamRepo.isInEvent(entered.id, season1.id) shouldBe true
+            teamRepo.removeFromEvent(entered.id, season1.id)
+
+            val plain = teamRepo.insert(NewTeam("Plain".toTeamName()))!!
+            plain.logo shouldBe null
+            teamRepo.isInEvent(plain.id, season1.id) shouldBe false
+        }
+
         "a team stays in its old event when it enters a new one, and entering twice changes nothing" {
             teamRepo.addToEvent(team.id, season1.id)
             teamRepo.addToEvent(team.id, season2.id)

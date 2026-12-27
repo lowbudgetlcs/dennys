@@ -16,6 +16,7 @@ import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
 import com.lowbudgetlcs.repositories.DatabaseException
 import com.lowbudgetlcs.repositories.account.IAccountRepository
+import com.lowbudgetlcs.repositories.event.IEventRepository
 import com.lowbudgetlcs.repositories.player.IPlayerRepository
 import com.lowbudgetlcs.repositories.team.ITeamRepository
 import org.slf4j.Logger
@@ -25,6 +26,7 @@ class TeamService(
     private val teamRepository: ITeamRepository,
     private val playerRepository: IPlayerRepository,
     private val accountRepository: IAccountRepository,
+    private val eventRepository: IEventRepository,
 ) : ITeamService {
     private val logger: Logger = LoggerFactory.getLogger(this::class.java)
 
@@ -86,6 +88,9 @@ class TeamService(
         val name = team.name.value
         require(name.isNotBlank()) { "Team name cannot be blank" }
         checkNameIsFree(team.name)
+        team.eventId?.let {
+            eventRepository.getById(it) ?: throw NoSuchElementException("Event with id '${it.value}' not found.")
+        }
 
         return teamRepository.insert(team) ?: throw DatabaseException("Failed to create team")
     }
