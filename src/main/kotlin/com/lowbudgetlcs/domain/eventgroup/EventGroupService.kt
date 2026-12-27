@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.domain.eventgroup
 
+import com.lowbudgetlcs.domain.InvalidRequestException
 import com.lowbudgetlcs.domain.PatchField
 import com.lowbudgetlcs.domain.event.models.EventUpdate
 import com.lowbudgetlcs.domain.event.models.types.EventId
@@ -11,15 +12,19 @@ import com.lowbudgetlcs.domain.eventgroup.models.patch
 import com.lowbudgetlcs.domain.eventgroup.models.toEventGroupWithEvents
 import com.lowbudgetlcs.domain.eventgroup.models.types.EventGroupId
 import com.lowbudgetlcs.domain.eventgroup.models.types.EventGroupName
+import com.lowbudgetlcs.domain.series.models.SeriesScheduleQuery
+import com.lowbudgetlcs.domain.series.models.SeriesSummary
 import com.lowbudgetlcs.repositories.DatabaseException
 import com.lowbudgetlcs.repositories.event.IEventRepository
 import com.lowbudgetlcs.repositories.eventgroup.IEventGroupRepository
+import com.lowbudgetlcs.repositories.series.ISeriesRepository
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 
 class EventGroupService(
     private val eventGroupRepo: IEventGroupRepository,
     private val eventRepo: IEventRepository,
+    private val seriesRepo: ISeriesRepository,
 ) : IEventGroupService {
     private val logger: Logger = LoggerFactory.getLogger(this::class.java)
 
@@ -63,8 +68,9 @@ class EventGroupService(
         logger.debug("Patching event group '$id'...")
         val group =
             eventGroupRepo.getById(id) ?: throw NoSuchElementException("Event group with id '${id.value}' not found.")
-        val name = update.name ?: group.name
-        require(!isNameTaken(name)) { "Event group with name '$name' already exists." }
+        update.name?.takeIf { it != group.name }?.let {
+            require(!isNameTaken(it)) { "Event group with name '$it' already exists." }
+        }
         return eventGroupRepo.update(group.patch(update))
             ?: throw DatabaseException("Failed to patch event group with id '${id.value}.")
     }
@@ -90,7 +96,10 @@ class EventGroupService(
     ): EventGroupWithEvents {
         logger.info("Removing '$eventId' from event group '$eventGroupId'...")
         val event =
-            eventRepo.getById(eventId) ?: throw NoSuchElementException("Event with id '${eventId.value}' not found.")
+            eventRepo.getById(eventId)?.takeIf { it.eventGroupId == eventGroupId }
+                ?: throw NoSuchElementException(
+                    "Event '${eventId.value}' is not in event group '${eventGroupId.value}'.",
+                )
         eventRepo.update(
             event,
             EventUpdate(eventGroupId = PatchField.Value(null)),
@@ -108,5 +117,19 @@ class EventGroupService(
     fun isNameTaken(name: EventGroupName): Boolean {
         logger.debug("Checking if '$name' is available...")
         return eventGroupRepo.getByName(name) != null
+    }
+
+    override fun getSeries(
+        id: EventGroupId,
+        query: SeriesScheduleQuery,
+    ): List<SeriesSummary> {
+        getEventGroup(id)
+        if (query.from != null && query.to != null && !query.from.isBefore(query.to)) {
+            throw InvalidRequestException("`from` must be before `to`.")
+        }
+        if (query.scheduled == false && (query.from != null || query.to != null)) {
+            throw InvalidRequestException("`scheduled=false` can't be combined with `from` or `to`.")
+        }
+        return seriesRepo.getByEventGroup(id, query)
     }
 }

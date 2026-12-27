@@ -15,6 +15,20 @@ import org.jooq.Record
 import org.jooq.impl.DSL.max
 import org.jooq.storage.tables.references.GAMES
 import org.jooq.storage.tables.references.GAME_RESULTS
+import org.jooq.storage.tables.references.RIOT_MATCH_DATA
+
+/** Needs GAME_RESULTS joined. */
+internal val GAME_FIELDS =
+    listOf(
+        GAMES.ID,
+        GAMES.SERIES_ID,
+        GAMES.TOURNAMENT_CODE_ID,
+        GAMES.RIOT_MATCH_ID,
+        GAMES.NUMBER,
+        GAMES.CREATED_AT,
+        GAME_RESULTS.WINNER_TEAM_ID,
+        GAME_RESULTS.LOSER_TEAM_ID,
+    )
 
 class GameRepository(
     private val dsl: DSLContext,
@@ -28,7 +42,16 @@ class GameRepository(
             .fetch()
             .mapNotNull(::rowToGame)
 
-    override fun countBySeries(id: SeriesId): Int = dsl.fetchCount(GAMES, GAMES.SERIES_ID.eq(id.value))
+    override fun getMissingRiotMatchData(limit: Int): List<Game> =
+        selectGames()
+            .leftJoin(RIOT_MATCH_DATA)
+            .on(GAMES.ID.eq(RIOT_MATCH_DATA.GAME_ID))
+            .where(GAMES.RIOT_MATCH_ID.isNotNull)
+            .and(RIOT_MATCH_DATA.GAME_ID.isNull.or(RIOT_MATCH_DATA.TIMELINE.isNull))
+            .orderBy(GAMES.ID.desc())
+            .limit(limit)
+            .fetch()
+            .mapNotNull(::rowToGame)
 
     override fun insert(newGame: NewGame): Game? {
         val insertedId =
@@ -45,6 +68,15 @@ class GameRepository(
                             ?.get(GAMES.ID)
                     check(existing == null) {
                         "Riot match '${matchId.value}' is already recorded as game '$existing'."
+                    }
+                }
+                newGame.tournamentCodeId?.let { codeId ->
+                    // A self-reported game has no match id to dedupe on, so it claims its code outright.
+                    // Riot games can share a code (remakes), so they only block a self-report.
+                    val onCode = GAMES.TOURNAMENT_CODE_ID.eq(codeId.value)
+                    val blocking = if (newGame.riotMatchId == null) onCode else onCode.and(GAMES.RIOT_MATCH_ID.isNull)
+                    check(tx.fetchCount(GAMES, blocking) == 0) {
+                        "Tournament code '${codeId.value}' already has a game recorded."
                     }
                 }
                 val highest =
@@ -71,14 +103,6 @@ class GameRepository(
         return insertedId?.toGameId()?.let(::getById)
     }
 
-    override fun recordResult(
-        id: GameId,
-        result: GameResult,
-    ): Game? {
-        insertResult(dsl, id.value, result)
-        return getById(id)
-    }
-
     private fun insertResult(
         ctx: DSLContext,
         gameId: Int?,
@@ -94,35 +118,27 @@ class GameRepository(
 
     private fun selectGames() =
         dsl
-            .select(
-                GAMES.ID,
-                GAMES.SERIES_ID,
-                GAMES.TOURNAMENT_CODE_ID,
-                GAMES.RIOT_MATCH_ID,
-                GAMES.NUMBER,
-                GAMES.CREATED_AT,
-                GAME_RESULTS.WINNER_TEAM_ID,
-                GAME_RESULTS.LOSER_TEAM_ID,
-            ).from(GAMES)
+            .select(GAME_FIELDS)
+            .from(GAMES)
             .leftJoin(GAME_RESULTS)
             .on(GAMES.ID.eq(GAME_RESULTS.GAME_ID))
+}
 
-    private fun rowToGame(row: Record): Game? {
-        val id = row[GAMES.ID]?.toGameId() ?: return null
-        val seriesId = row[GAMES.SERIES_ID]?.toSeriesId() ?: return null
-        val number = row[GAMES.NUMBER] ?: return null
-        val createdAt = row[GAMES.CREATED_AT] ?: return null
-        val winner = row[GAME_RESULTS.WINNER_TEAM_ID]?.toTeamId()
-        val loser = row[GAME_RESULTS.LOSER_TEAM_ID]?.toTeamId()
+internal fun rowToGame(row: Record): Game? {
+    val id = row[GAMES.ID]?.toGameId() ?: return null
+    val seriesId = row[GAMES.SERIES_ID]?.toSeriesId() ?: return null
+    val number = row[GAMES.NUMBER] ?: return null
+    val createdAt = row[GAMES.CREATED_AT] ?: return null
+    val winner = row[GAME_RESULTS.WINNER_TEAM_ID]?.toTeamId()
+    val loser = row[GAME_RESULTS.LOSER_TEAM_ID]?.toTeamId()
 
-        return Game(
-            id = id,
-            seriesId = seriesId,
-            tournamentCodeId = row[GAMES.TOURNAMENT_CODE_ID]?.toTournamentCodeId(),
-            riotMatchId = row[GAMES.RIOT_MATCH_ID]?.toRiotMatchId(),
-            number = number,
-            createdAt = createdAt,
-            result = if (winner != null && loser != null) GameResult(winner, loser) else null,
-        )
-    }
+    return Game(
+        id = id,
+        seriesId = seriesId,
+        tournamentCodeId = row[GAMES.TOURNAMENT_CODE_ID]?.toTournamentCodeId(),
+        riotMatchId = row[GAMES.RIOT_MATCH_ID]?.toRiotMatchId(),
+        number = number,
+        createdAt = createdAt,
+        result = if (winner != null && loser != null) GameResult(winner, loser) else null,
+    )
 }

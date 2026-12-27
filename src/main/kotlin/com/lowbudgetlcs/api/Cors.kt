@@ -8,10 +8,10 @@ import io.ktor.server.plugins.cors.routing.CORS
 
 fun Application.setupCors() {
     install(CORS) {
-        anyHost()
+        allowHost("dennys.lowbudgetlcs.com", schemes = listOf("https"))
+        allowHost("lowbudgetlcs.com", schemes = listOf("https"), subDomains = listOf("www"))
         allowHeader(HttpHeaders.ContentType)
         allowHeader(HttpHeaders.Authorization)
-        allowHeader("api_key")
         allowMethod(HttpMethod.Patch)
         allowMethod(HttpMethod.Delete)
         allowCredentials = true

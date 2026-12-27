@@ -2,17 +2,21 @@ package com.lowbudgetlcs.domain.team
 
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.Player
+import com.lowbudgetlcs.domain.player.models.toPlayerWithAccounts
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.team.models.NewTeam
 import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.TeamQuery
 import com.lowbudgetlcs.domain.team.models.TeamUpdate
 import com.lowbudgetlcs.domain.team.models.TeamWithPlayers
+import com.lowbudgetlcs.domain.team.models.checkCanJoin
 import com.lowbudgetlcs.domain.team.models.filterByString
 import com.lowbudgetlcs.domain.team.models.toTeamWithPlayers
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
 import com.lowbudgetlcs.repositories.DatabaseException
+import com.lowbudgetlcs.repositories.account.IAccountRepository
+import com.lowbudgetlcs.repositories.event.IEventRepository
 import com.lowbudgetlcs.repositories.player.IPlayerRepository
 import com.lowbudgetlcs.repositories.team.ITeamRepository
 import org.slf4j.Logger
@@ -21,6 +25,8 @@ import org.slf4j.LoggerFactory
 class TeamService(
     private val teamRepository: ITeamRepository,
     private val playerRepository: IPlayerRepository,
+    private val accountRepository: IAccountRepository,
+    private val eventRepository: IEventRepository,
 ) : ITeamService {
     private val logger: Logger = LoggerFactory.getLogger(this::class.java)
 
@@ -34,36 +40,46 @@ class TeamService(
         return teamRepository.getById(id) ?: throw NoSuchElementException("Team not found")
     }
 
-    override fun getTeamWithPlayers(id: TeamId): TeamWithPlayers {
-        logger.debug("Getting team by '$id' (with players)...")
-        val team = getTeam(id)
-        val players = playerRepository.getByTeamId(id)
-        return team.toTeamWithPlayers(players)
+    override fun getTeamWithPlayers(
+        id: TeamId,
+        eventId: EventId,
+    ): TeamWithPlayers {
+        logger.debug("Getting team by '$id' (with players in event '$eventId')...")
+        val team = getTeamInEvent(id, eventId)
+        val roster = playerRepository.getRoster(id, eventId)
+        val accountsByPlayer = accountRepository.getByPlayerIds(roster.map { it.id }).groupBy { it.playerId }
+        return team.toTeamWithPlayers(
+            eventId,
+            roster.map { it.toPlayerWithAccounts(accountsByPlayer[it.id].orEmpty()) },
+        )
     }
 
     override fun addPlayerToTeam(
         playerId: PlayerId,
         teamId: TeamId,
+        eventId: EventId,
     ): TeamWithPlayers {
         logger.debug("Adding player '$playerId' to team '$teamId'...")
-        // TODO: Is this addition legal?
-        getTeam(teamId)
+        getTeamInEvent(teamId, eventId)
         getPlayer(playerId)
-        teamRepository.insertPlayerTeamLink(teamId, playerId)
-            ?: throw DatabaseException("Failed to add player '${playerId.value}' to team '${teamId.value}'.")
-        return getTeamWithPlayers(teamId)
+        teamRepository.insertPlayerTeamLink(teamId, eventId, playerId) { it.checkCanJoin(teamId, eventId) }
+        return getTeamWithPlayers(teamId, eventId)
     }
 
     override fun removePlayerFromTeam(
         playerId: PlayerId,
         teamId: TeamId,
+        eventId: EventId,
     ): TeamWithPlayers {
         logger.debug("Removing player '$playerId' from team '$teamId'...")
-        getTeam(teamId)
+        getTeamInEvent(teamId, eventId)
         getPlayer(playerId)
-        teamRepository.deletePlayerTeamLink(teamId, playerId)
-            ?: throw DatabaseException("Failed to remove player '${playerId.value}' from team '${teamId.value}'.")
-        return getTeamWithPlayers(teamId)
+        if (!teamRepository.endPlayerTeamLink(teamId, eventId, playerId)) {
+            throw NoSuchElementException(
+                "Player '${playerId.value}' is not on this team's roster in event '${eventId.value}'.",
+            )
+        }
+        return getTeamWithPlayers(teamId, eventId)
     }
 
     override fun createTeam(team: NewTeam): Team {
@@ -71,6 +87,10 @@ class TeamService(
         logger.debug(team.toString())
         val name = team.name.value
         require(name.isNotBlank()) { "Team name cannot be blank" }
+        checkNameIsFree(team.name)
+        team.eventId?.let {
+            eventRepository.getById(it) ?: throw NoSuchElementException("Event with id '${it.value}' not found.")
+        }
 
         return teamRepository.insert(team) ?: throw DatabaseException("Failed to create team")
     }
@@ -82,12 +102,7 @@ class TeamService(
         logger.debug("Patching team '$teamId'...")
         logger.debug(patch.toString())
         val team = getTeam(teamId)
-        // Check if name is taken
-        patch.name?.let { name ->
-            check(!isNameTaken(name, team.eventId)) {
-                "Team with name '${name.value}' (in event ${team.eventId?.value}) already taken."
-            }
-        }
+        patch.name?.let { checkNameIsFree(it, teamId) }
         return teamRepository.update(team, patch) ?: throw DatabaseException("Failed to patch team.")
     }
 
@@ -97,11 +112,24 @@ class TeamService(
         return player
     }
 
-    fun isNameTaken(
+    private fun getTeamInEvent(
+        id: TeamId,
+        eventId: EventId,
+    ): Team {
+        val team = getTeam(id)
+        if (!teamRepository.isInEvent(id, eventId)) {
+            throw NoSuchElementException("Team '${id.value}' is not in event '${eventId.value}'.")
+        }
+        return team
+    }
+
+    private fun checkNameIsFree(
         name: TeamName,
-        eventId: EventId?,
-    ): Boolean {
-        logger.debug("Checking if $name is available...")
-        return teamRepository.getByName(name).any { it.eventId == eventId }
+        teamId: TeamId? = null,
+    ) {
+        val owner = teamRepository.getByName(name)
+        check(
+            owner == null || owner.id == teamId,
+        ) { "Team ${owner?.id?.value} is already named '${owner?.name?.value}'." }
     }
 }

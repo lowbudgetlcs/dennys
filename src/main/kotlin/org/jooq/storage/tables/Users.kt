@@ -7,6 +7,7 @@ package org.jooq.storage.tables
 import kotlin.collections.Collection
 import kotlin.collections.List
 
+import org.jooq.Check
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
@@ -30,11 +31,11 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
-import org.jooq.storage.keys.ACCESS_TOKENS__ACCESS_TOKENS_USER_ID_FKEY
+import org.jooq.storage.keys.APP_KEYS__APP_KEYS_USER_ID_FKEY
 import org.jooq.storage.keys.SESSIONS__SESSIONS_USER_ID_FKEY
 import org.jooq.storage.keys.USERS_PKEY
 import org.jooq.storage.keys.USERS_USERNAME_KEY
-import org.jooq.storage.tables.AccessTokens.AccessTokensPath
+import org.jooq.storage.tables.AppKeys.AppKeysPath
 import org.jooq.storage.tables.Sessions.SessionsPath
 import org.jooq.storage.tables.records.UsersRecord
 
@@ -94,7 +95,7 @@ open class Users(
     /**
      * The column <code>dennys.users.roles</code>.
      */
-    val ROLES: TableField<UsersRecord, String?> = createField(DSL.name("roles"), SQLDataType.CLOB.nullable(false), this, "")
+    val ROLES: TableField<UsersRecord, Array<String?>?> = createField(DSL.name("roles"), SQLDataType.CLOB.array().nullable(false), this, "")
 
     /**
      * The column <code>dennys.users.is_active</code>.
@@ -137,21 +138,21 @@ open class Users(
     override fun getPrimaryKey(): UniqueKey<UsersRecord> = USERS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<UsersRecord>> = listOf(USERS_USERNAME_KEY)
 
-    private lateinit var _accessTokens: AccessTokensPath
+    private lateinit var _appKeys: AppKeysPath
 
     /**
-     * Get the implicit to-many join path to the
-     * <code>dennys.access_tokens</code> table
+     * Get the implicit to-many join path to the <code>dennys.app_keys</code>
+     * table
      */
-    fun accessTokens(): AccessTokensPath {
-        if (!this::_accessTokens.isInitialized)
-            _accessTokens = AccessTokensPath(this, null, ACCESS_TOKENS__ACCESS_TOKENS_USER_ID_FKEY.inverseKey)
+    fun appKeys(): AppKeysPath {
+        if (!this::_appKeys.isInitialized)
+            _appKeys = AppKeysPath(this, null, APP_KEYS__APP_KEYS_USER_ID_FKEY.inverseKey)
 
-        return _accessTokens;
+        return _appKeys;
     }
 
-    val accessTokens: AccessTokensPath
-        get(): AccessTokensPath = accessTokens()
+    val appKeys: AppKeysPath
+        get(): AppKeysPath = appKeys()
 
     private lateinit var _sessions: SessionsPath
 
@@ -168,6 +169,9 @@ open class Users(
 
     val sessions: SessionsPath
         get(): SessionsPath = sessions()
+    override fun getChecks(): List<Check<UsersRecord>> = listOf(
+        Internal.createCheck(this, DSL.name("users_roles_known"), "((roles <@ ARRAY['ADMIN'::text, 'ORGANIZER'::text]))", true)
+    )
     override fun `as`(alias: String): Users = Users(DSL.name(alias), this)
     override fun `as`(alias: Name): Users = Users(alias, this)
     override fun `as`(alias: Table<*>): Users = Users(alias.qualifiedName, this)

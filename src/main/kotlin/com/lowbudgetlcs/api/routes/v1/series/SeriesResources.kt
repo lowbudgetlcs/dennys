@@ -22,8 +22,8 @@ class SeriesResources {
         val seriesId: Int,
     )
 
-    @Resource("{seriesId}/complete")
-    data class Complete(
+    @Resource("{seriesId}/schedule")
+    data class Schedule(
         val parent: SeriesResources = SeriesResources(),
         val seriesId: Int,
     )

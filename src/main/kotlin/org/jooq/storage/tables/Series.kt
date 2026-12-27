@@ -9,10 +9,12 @@ import java.time.Instant
 import kotlin.collections.Collection
 import kotlin.collections.List
 
+import org.jooq.Check
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
 import org.jooq.Identity
+import org.jooq.Index
 import org.jooq.InverseForeignKey
 import org.jooq.Name
 import org.jooq.Path
@@ -32,6 +34,7 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.indexes.SERIES_SCHEDULED_AT_IDX
 import org.jooq.storage.keys.GAMES__GAMES_SERIES_ID_FKEY
 import org.jooq.storage.keys.SERIES_PKEY
 import org.jooq.storage.keys.SERIES_RESULTS__SERIES_RESULTS_SERIES_ID_FKEY
@@ -105,19 +108,14 @@ open class Series(
     val STAGE: TableField<SeriesRecord, String?> = createField(DSL.name("stage"), SQLDataType.CLOB.nullable(false).defaultValue(DSL.field(DSL.raw("'REGULAR_SEASON'::text"), SQLDataType.CLOB)), this, "")
 
     /**
-     * The column <code>dennys.series.completed</code>.
+     * The column <code>dennys.series.status</code>.
      */
-    val COMPLETED: TableField<SeriesRecord, Boolean?> = createField(DSL.name("completed"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "")
+    val STATUS: TableField<SeriesRecord, String?> = createField(DSL.name("status"), SQLDataType.CLOB.nullable(false).defaultValue(DSL.field(DSL.raw("'NOT_STARTED'::text"), SQLDataType.CLOB)), this, "")
 
     /**
-     * The column <code>dennys.series.completed_at</code>.
+     * The column <code>dennys.series.scheduled_at</code>.
      */
-    val COMPLETED_AT: TableField<SeriesRecord, Instant?> = createField(DSL.name("completed_at"), SQLDataType.INSTANT, this, "")
-
-    /**
-     * The column <code>dennys.series.reopened_at</code>.
-     */
-    val REOPENED_AT: TableField<SeriesRecord, Instant?> = createField(DSL.name("reopened_at"), SQLDataType.INSTANT, this, "")
+    val SCHEDULED_AT: TableField<SeriesRecord, Instant?> = createField(DSL.name("scheduled_at"), SQLDataType.INSTANT, this, "")
 
     private constructor(alias: Name, aliased: Table<SeriesRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<SeriesRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
@@ -151,6 +149,7 @@ open class Series(
         override fun `as`(alias: Table<*>): SeriesPath = SeriesPath(alias.qualifiedName, this)
     }
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
+    override fun getIndexes(): List<Index> = listOf(SERIES_SCHEDULED_AT_IDX)
     override fun getIdentity(): Identity<SeriesRecord, Int?> = super.getIdentity() as Identity<SeriesRecord, Int?>
     override fun getPrimaryKey(): UniqueKey<SeriesRecord> = SERIES_PKEY
     override fun getReferences(): List<ForeignKey<SeriesRecord, *>> = listOf(SERIES__SERIES_EVENT_ID_FKEY)
@@ -239,6 +238,9 @@ open class Series(
      */
     val teams: TeamsPath
         get(): TeamsPath = teamToSeries().teams()
+    override fun getChecks(): List<Check<SeriesRecord>> = listOf(
+        Internal.createCheck(this, DSL.name("series_status_check"), "((status = ANY (ARRAY['NOT_STARTED'::text, 'IN_PROGRESS'::text, 'COMPLETE'::text, 'CANCELLED'::text])))", true)
+    )
     override fun `as`(alias: String): Series = Series(DSL.name(alias), this)
     override fun `as`(alias: Name): Series = Series(alias, this)
     override fun `as`(alias: Table<*>): Series = Series(alias.qualifiedName, this)

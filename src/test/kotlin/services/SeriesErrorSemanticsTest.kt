@@ -17,6 +17,7 @@ import com.lowbudgetlcs.domain.series.game.models.types.GameId
 import com.lowbudgetlcs.domain.series.game.models.types.TournamentCodeId
 import com.lowbudgetlcs.domain.series.models.Series
 import com.lowbudgetlcs.domain.series.models.types.SeriesId
+import com.lowbudgetlcs.domain.series.models.types.SeriesStatus
 import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.toTeamName
 import com.lowbudgetlcs.domain.team.models.types.TeamId
@@ -62,9 +63,7 @@ private class ErrorFixture {
             totalGames = 3,
             participants = Pair(LEFT, RIGHT),
             result = null,
-            completed = false,
-            completedAt = null,
-            reopenedAt = null,
+            status = SeriesStatus.NOT_STARTED,
         )
 
     val event =
@@ -116,8 +115,8 @@ private class ErrorFixture {
         every { seriesRepo.getById(ERR_SERIES_ID) } returns series
         every { codeRepo.getBySeriesId(ERR_SERIES_ID) } returns emptyList()
         every { gameRepo.getBySeriesId(ERR_SERIES_ID) } returns emptyList()
-        every { teamRepo.getById(LEFT) } returns Team(LEFT, "Left".toTeamName(), null, ERR_EVENT_ID)
-        every { teamRepo.getById(RIGHT) } returns Team(RIGHT, "Right".toTeamName(), null, ERR_EVENT_ID)
+        every { teamRepo.getById(LEFT) } returns Team(LEFT, "Left".toTeamName(), null)
+        every { teamRepo.getById(RIGHT) } returns Team(RIGHT, "Right".toTeamName(), null)
         every { eventRepo.getById(ERR_EVENT_ID) } returns event
     }
 

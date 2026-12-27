@@ -17,6 +17,7 @@ import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.toTeamName
 import com.lowbudgetlcs.repositories.event.EventRepository
 import com.lowbudgetlcs.repositories.game.GameRepository
+import com.lowbudgetlcs.repositories.riotmatchdata.RiotMatchDataRepository
 import com.lowbudgetlcs.repositories.series.SeriesRepository
 import com.lowbudgetlcs.repositories.team.TeamRepository
 import com.lowbudgetlcs.repositories.tournamentcode.TournamentCodeRepository
@@ -28,6 +29,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import kotlinx.serialization.json.JsonObject
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.jooq.storage.tables.references.GAMES
@@ -100,7 +102,7 @@ class GameRepositoryTest :
             issueCode(series, "TC4-BUM")
             issueCode(series, "TC4-REPLACEMENT")
 
-            repo.countBySeries(series.id) shouldBe 0
+            repo.getBySeriesId(series.id).size shouldBe 0
 
             val game =
                 repo.insert(
@@ -139,6 +141,27 @@ class GameRepositoryTest :
             repo.getBySeriesId(series.id).map { it.number } shouldBe listOf(1, 2, 3)
         }
 
+        test("games missing Riot match data are riot games without a stored row or timeline, newest first") {
+            val series = newSeries()
+            val dataRepo = RiotMatchDataRepository(dsl)
+            val empty = JsonObject(emptyMap())
+            val older = repo.insert(NewGame(series.id, null, "NA1_MISSING1".toRiotMatchId(), null)).shouldNotBeNull()
+            val stored = repo.insert(NewGame(series.id, null, "NA1_MISSING2".toRiotMatchId(), null)).shouldNotBeNull()
+            dataRepo.save(stored.id, empty, empty)
+            val noTimeline =
+                repo
+                    .insert(
+                        NewGame(series.id, null, "NA1_MISSING3".toRiotMatchId(), null),
+                    ).shouldNotBeNull()
+            dataRepo.save(noTimeline.id, empty, null)
+            val codeless = repo.insert(NewGame(series.id, null, null, null)).shouldNotBeNull()
+            val newer = repo.insert(NewGame(series.id, null, "NA1_MISSING4".toRiotMatchId(), null)).shouldNotBeNull()
+            val ours = setOf(older.id, stored.id, noTimeline.id, codeless.id, newer.id)
+
+            repo.getMissingRiotMatchData(Int.MAX_VALUE).map { it.id }.filter { it in ours } shouldBe
+                listOf(newer.id, noTimeline.id, older.id)
+        }
+
         test("a codeless game still gets a number and belongs to its series") {
             val series = newSeries()
 
@@ -174,6 +197,26 @@ class GameRepositoryTest :
             ex.message.toString() shouldContain first.id.value.toString()
         }
 
+        test("a riot game is refused on a code a captain already reported") {
+            val series = newSeries()
+            val code = issueCode(series, "REPORTED-THEN-RIOT")
+            repo.insert(NewGame(series.id, code.id, null, null)).shouldNotBeNull()
+
+            shouldThrow<IllegalStateException> {
+                repo.insert(NewGame(series.id, code.id, "NA1_AFTERREPORT".toRiotMatchId(), null))
+            }
+            repo.getBySeriesId(series.id).size shouldBe 1
+        }
+
+        test("a remake records a second riot game on the same code") {
+            val series = newSeries()
+            val code = issueCode(series, "REMAKE")
+            repo.insert(NewGame(series.id, code.id, "NA1_REMAKE1".toRiotMatchId(), null)).shouldNotBeNull()
+
+            repo.insert(NewGame(series.id, code.id, "NA1_REMAKE2".toRiotMatchId(), null)).shouldNotBeNull()
+            repo.getBySeriesId(series.id).size shouldBe 2
+        }
+
         test("the riot match id conflict spans series, not just one") {
             val a = newSeries()
             val b = newSeries()
@@ -194,18 +237,6 @@ class GameRepositoryTest :
             game.result?.winningTeamId shouldBe team1.id
             game.result?.losingTeamId shouldBe team2.id
             repo.getById(game.id)?.result?.winningTeamId shouldBe team1.id
-        }
-
-        test("recordResult attaches a result to an existing game") {
-            val series = newSeries()
-            val game = repo.insert(NewGame(series.id, null, null, null)).shouldNotBeNull()
-            game.result.shouldBeNull()
-
-            val updated =
-                repo.recordResult(game.id, GameResult(team2.id, team1.id)).shouldNotBeNull()
-
-            updated.result?.winningTeamId shouldBe team2.id
-            updated.number shouldBe game.number
         }
 
         test("deleting a game leaves a gap rather than a colliding number") {
@@ -229,8 +260,8 @@ class GameRepositoryTest :
             repo.insert(NewGame(a.id, null, null, null)).shouldNotBeNull()
             repo.insert(NewGame(b.id, null, null, null)).shouldNotBeNull()
 
-            repo.countBySeries(a.id) shouldBe 2
-            repo.countBySeries(b.id) shouldBe 1
+            repo.getBySeriesId(a.id).size shouldBe 2
+            repo.getBySeriesId(b.id).size shouldBe 1
             repo.getBySeriesId(b.id).single().number shouldBe 1
         }
     })

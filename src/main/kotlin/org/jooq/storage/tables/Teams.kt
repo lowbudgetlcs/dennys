@@ -5,7 +5,6 @@ package org.jooq.storage.tables
 
 
 import kotlin.collections.Collection
-import kotlin.collections.List
 
 import org.jooq.Condition
 import org.jooq.Field
@@ -32,21 +31,18 @@ import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
 import org.jooq.storage.keys.GAME_RESULTS__GAME_RESULTS_LOSER_TEAM_ID_FKEY
 import org.jooq.storage.keys.GAME_RESULTS__GAME_RESULTS_WINNER_TEAM_ID_FKEY
-import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_FKEY
 import org.jooq.storage.keys.SERIES_RESULTS__SERIES_RESULTS_LOSER_TEAM_ID_FKEY
 import org.jooq.storage.keys.SERIES_RESULTS__SERIES_RESULTS_WINNER_TEAM_ID_FKEY
-import org.jooq.storage.keys.TEAMS_NAME_EVENT_ID_KEY
 import org.jooq.storage.keys.TEAMS_PKEY
-import org.jooq.storage.keys.TEAMS__TEAMS_EVENT_ID_FKEY
+import org.jooq.storage.keys.TEAM_EVENTS__TEAM_EVENTS_TEAM_ID_FKEY
 import org.jooq.storage.keys.TEAM_TO_SERIES__TEAM_TO_SERIES_TEAM_ID_FKEY
 import org.jooq.storage.keys.TOURNAMENT_CODES__TOURNAMENT_CODES_BLUE_TEAM_ID_FKEY
 import org.jooq.storage.keys.TOURNAMENT_CODES__TOURNAMENT_CODES_RED_TEAM_ID_FKEY
 import org.jooq.storage.tables.Events.EventsPath
 import org.jooq.storage.tables.GameResults.GameResultsPath
-import org.jooq.storage.tables.Players.PlayersPath
-import org.jooq.storage.tables.PlayersToTeam.PlayersToTeamPath
 import org.jooq.storage.tables.Series.SeriesPath
 import org.jooq.storage.tables.SeriesResults.SeriesResultsPath
+import org.jooq.storage.tables.TeamEvents.TeamEventsPath
 import org.jooq.storage.tables.TeamToSeries.TeamToSeriesPath
 import org.jooq.storage.tables.TournamentCodes.TournamentCodesPath
 import org.jooq.storage.tables.records.TeamsRecord
@@ -104,11 +100,6 @@ open class Teams(
      */
     val LOGO: TableField<TeamsRecord, String?> = createField(DSL.name("logo"), SQLDataType.CLOB, this, "")
 
-    /**
-     * The column <code>dennys.teams.event_id</code>.
-     */
-    val EVENT_ID: TableField<TeamsRecord, Int?> = createField(DSL.name("event_id"), SQLDataType.INTEGER, this, "")
-
     private constructor(alias: Name, aliased: Table<TeamsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<TeamsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<TeamsRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)
@@ -143,23 +134,6 @@ open class Teams(
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
     override fun getIdentity(): Identity<TeamsRecord, Int?> = super.getIdentity() as Identity<TeamsRecord, Int?>
     override fun getPrimaryKey(): UniqueKey<TeamsRecord> = TEAMS_PKEY
-    override fun getUniqueKeys(): List<UniqueKey<TeamsRecord>> = listOf(TEAMS_NAME_EVENT_ID_KEY)
-    override fun getReferences(): List<ForeignKey<TeamsRecord, *>> = listOf(TEAMS__TEAMS_EVENT_ID_FKEY)
-
-    private lateinit var _events: EventsPath
-
-    /**
-     * Get the implicit join path to the <code>dennys.events</code> table.
-     */
-    fun events(): EventsPath {
-        if (!this::_events.isInitialized)
-            _events = EventsPath(this, TEAMS__TEAMS_EVENT_ID_FKEY, null)
-
-        return _events;
-    }
-
-    val events: EventsPath
-        get(): EventsPath = events()
 
     private lateinit var _gameResultsLoserTeamIdFkey: GameResultsPath
 
@@ -195,22 +169,6 @@ open class Teams(
     val gameResultsWinnerTeamIdFkey: GameResultsPath
         get(): GameResultsPath = gameResultsWinnerTeamIdFkey()
 
-    private lateinit var _playersToTeam: PlayersToTeamPath
-
-    /**
-     * Get the implicit to-many join path to the
-     * <code>dennys.players_to_team</code> table
-     */
-    fun playersToTeam(): PlayersToTeamPath {
-        if (!this::_playersToTeam.isInitialized)
-            _playersToTeam = PlayersToTeamPath(this, null, PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_FKEY.inverseKey)
-
-        return _playersToTeam;
-    }
-
-    val playersToTeam: PlayersToTeamPath
-        get(): PlayersToTeamPath = playersToTeam()
-
     private lateinit var _seriesResultsLoserTeamIdFkey: SeriesResultsPath
 
     /**
@@ -244,6 +202,22 @@ open class Teams(
 
     val seriesResultsWinnerTeamIdFkey: SeriesResultsPath
         get(): SeriesResultsPath = seriesResultsWinnerTeamIdFkey()
+
+    private lateinit var _teamEvents: TeamEventsPath
+
+    /**
+     * Get the implicit to-many join path to the <code>dennys.team_events</code>
+     * table
+     */
+    fun teamEvents(): TeamEventsPath {
+        if (!this::_teamEvents.isInitialized)
+            _teamEvents = TeamEventsPath(this, null, TEAM_EVENTS__TEAM_EVENTS_TEAM_ID_FKEY.inverseKey)
+
+        return _teamEvents;
+    }
+
+    val teamEvents: TeamEventsPath
+        get(): TeamEventsPath = teamEvents()
 
     private lateinit var _teamToSeries: TeamToSeriesPath
 
@@ -296,11 +270,11 @@ open class Teams(
         get(): TournamentCodesPath = tournamentCodesRedTeamIdFkey()
 
     /**
-     * Get the implicit many-to-many join path to the
-     * <code>dennys.players</code> table
+     * Get the implicit many-to-many join path to the <code>dennys.events</code>
+     * table
      */
-    val players: PlayersPath
-        get(): PlayersPath = playersToTeam().players()
+    val events: EventsPath
+        get(): EventsPath = teamEvents().events()
 
     /**
      * Get the implicit many-to-many join path to the <code>dennys.series</code>

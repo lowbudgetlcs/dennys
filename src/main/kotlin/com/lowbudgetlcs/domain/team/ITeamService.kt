@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.domain.team
 
+import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.team.models.NewTeam
 import com.lowbudgetlcs.domain.team.models.Team
@@ -20,15 +21,21 @@ interface ITeamService {
         patch: TeamUpdate,
     ): Team
 
-    fun getTeamWithPlayers(id: TeamId): TeamWithPlayers
+    /** The team with its roster in one event. */
+    fun getTeamWithPlayers(
+        id: TeamId,
+        eventId: EventId,
+    ): TeamWithPlayers
 
     fun addPlayerToTeam(
         playerId: PlayerId,
         teamId: TeamId,
+        eventId: EventId,
     ): TeamWithPlayers
 
     fun removePlayerFromTeam(
         playerId: PlayerId,
         teamId: TeamId,
+        eventId: EventId,
     ): TeamWithPlayers
 }

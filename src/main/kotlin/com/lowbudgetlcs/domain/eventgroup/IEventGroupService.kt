@@ -6,6 +6,8 @@ import com.lowbudgetlcs.domain.eventgroup.models.EventGroupUpdate
 import com.lowbudgetlcs.domain.eventgroup.models.EventGroupWithEvents
 import com.lowbudgetlcs.domain.eventgroup.models.NewEventGroup
 import com.lowbudgetlcs.domain.eventgroup.models.types.EventGroupId
+import com.lowbudgetlcs.domain.series.models.SeriesScheduleQuery
+import com.lowbudgetlcs.domain.series.models.SeriesSummary
 import com.lowbudgetlcs.repositories.DatabaseException
 
 interface IEventGroupService {
@@ -90,4 +92,16 @@ interface IEventGroupService {
         eventGroupId: EventGroupId,
         eventId: EventId,
     ): EventGroupWithEvents
+
+    /**
+     * The group's series matching [query], earliest scheduled first and unscheduled last.
+     *
+     * @throws NoSuchElementException if the event group doesn't exist.
+     * @throws com.lowbudgetlcs.domain.InvalidRequestException if `from` isn't before `to`, or `scheduled=false` is
+     *   combined with a window.
+     */
+    fun getSeries(
+        id: EventGroupId,
+        query: SeriesScheduleQuery,
+    ): List<SeriesSummary>
 }

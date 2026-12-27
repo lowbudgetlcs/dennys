@@ -1,6 +1,5 @@
 package com.lowbudgetlcs.api.routes.v1.team
 
-import com.lowbudgetlcs.domain.event.models.types.EventStatus
 import io.ktor.resources.Resource
 import kotlinx.serialization.Serializable
 
@@ -17,16 +16,26 @@ class TeamResources(
     )
 
     @Serializable
+    @Resource("{teamId}/history")
+    data class ByIdHistory(
+        val parent: TeamResources = TeamResources(),
+        val teamId: Int,
+    )
+
+    @Serializable
     @Resource("{teamId}/players")
     data class ByIdPlayers(
         val parent: TeamResources = TeamResources(),
         val teamId: Int,
+        val eventId: Int? = null,
     )
+
     @Serializable
     @Resource("{teamId}/players/{playerId}")
     data class ByIdPlayersById(
         val parent: TeamResources = TeamResources(),
         val teamId: Int,
         val playerId: Int,
+        val eventId: Int? = null,
     )
 }

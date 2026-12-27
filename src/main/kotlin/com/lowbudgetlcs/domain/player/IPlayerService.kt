@@ -3,18 +3,18 @@ package com.lowbudgetlcs.domain.player
 import com.lowbudgetlcs.domain.account.models.types.AccountId
 import com.lowbudgetlcs.domain.player.models.NewPlayer
 import com.lowbudgetlcs.domain.player.models.Player
+import com.lowbudgetlcs.domain.player.models.PlayerUpdate
 import com.lowbudgetlcs.domain.player.models.PlayerWithAccounts
 import com.lowbudgetlcs.domain.player.models.PlayerWithTeams
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
-import com.lowbudgetlcs.domain.player.models.types.PlayerName
 
 interface IPlayerService {
     fun getAllPlayers(): List<Player>
 
     fun getPlayer(id: PlayerId): Player
 
-    /** Every player with their linked accounts attached. */
-    fun getAllPlayersWithAccounts(): List<PlayerWithAccounts>
+    /** Every player with their linked accounts attached, or only those whose name contains [name], ignoring case. */
+    fun getAllPlayersWithAccounts(name: String? = null): List<PlayerWithAccounts>
 
     /** A single player with their linked accounts attached. */
     fun getPlayerWithAccounts(id: PlayerId): PlayerWithAccounts
@@ -23,9 +23,9 @@ interface IPlayerService {
 
     fun createPlayer(player: NewPlayer): Player
 
-    fun renamePlayer(
+    fun patchPlayer(
         playerId: PlayerId,
-        newName: PlayerName,
+        update: PlayerUpdate,
     ): Player
 
     fun linkAccountToPlayer(

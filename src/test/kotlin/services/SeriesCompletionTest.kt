@@ -1,11 +1,14 @@
 package services
 
+import com.lowbudgetlcs.domain.LiveEvent
+import com.lowbudgetlcs.domain.LiveEvents
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.event.models.types.EventStage
 import com.lowbudgetlcs.domain.series.SeriesService
 import com.lowbudgetlcs.domain.series.models.Series
 import com.lowbudgetlcs.domain.series.models.SeriesResult
 import com.lowbudgetlcs.domain.series.models.types.SeriesId
+import com.lowbudgetlcs.domain.series.models.types.SeriesStatus
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.gateways.riot.tournament.IRiotTournamentGateway
 import com.lowbudgetlcs.repositories.event.IEventRepository
@@ -18,9 +21,13 @@ import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.verify
-import java.time.Instant
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 private val WINNER = TeamId(1)
 private val LOSER = TeamId(2)
@@ -34,171 +41,137 @@ private class CompletionFixture {
     val teamRepo = mockk<ITeamRepository>(relaxed = false)
     val gameRepo = mockk<IGameRepository>(relaxed = false)
     val gateway = mockk<IRiotTournamentGateway>(relaxed = false)
-    val service = SeriesService(codeRepo, seriesRepo, eventRepo, teamRepo, gameRepo, gateway)
+    val live = LiveEvents()
+    val service = SeriesService(codeRepo, seriesRepo, eventRepo, teamRepo, gameRepo, gateway, liveEvents = live)
 
-    fun series(
-        completed: Boolean = false,
-        completedAt: Instant? = null,
-        reopenedAt: Instant? = null,
-    ) = Series(
-        id = COMPLETION_SERIES_ID,
-        eventId = EventId(1),
-        eventStage = EventStage.PLAYOFFS,
-        totalGames = 3,
-        participants = Pair(WINNER, LOSER),
-        result = null,
-        completed = completed,
-        completedAt = completedAt,
-        reopenedAt = reopenedAt,
-    )
+    fun series(status: SeriesStatus = SeriesStatus.IN_PROGRESS) =
+        Series(
+            id = COMPLETION_SERIES_ID,
+            eventId = EventId(1),
+            eventStage = EventStage.PLAYOFFS,
+            totalGames = 3,
+            participants = Pair(WINNER, LOSER),
+            result = null,
+            status = status,
+        )
 
     fun withSeries(series: Series) {
         every { seriesRepo.getById(COMPLETION_SERIES_ID) } returns series
-        every { seriesRepo.complete(any(), any(), any()) } returns series.copy(completed = true)
-        every { seriesRepo.reopen(any(), any()) } returns
-            series.copy(completed = false, completedAt = null, reopenedAt = Instant.now())
+        every { seriesRepo.setStatus(any(), any(), any(), any()) } returns series.copy(status = SeriesStatus.COMPLETE)
     }
 }
 
 class SeriesCompletionTest :
     StringSpec({
-        "completing an open series sets the flags and records the result" {
+        "patching to complete with a winner records the result" {
             val f = CompletionFixture()
             f.withSeries(f.series())
 
-            f.service.completeSeries(COMPLETION_SERIES_ID, WINNER, LOSER)
+            f.service.patchSeries(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, WINNER, false)
 
             verify(exactly = 1) {
-                f.seriesRepo.complete(COMPLETION_SERIES_ID, any(), SeriesResult(WINNER, LOSER))
-            }
-        }
-
-        "a forfeit closes a series with zero games played" {
-            val f = CompletionFixture()
-            f.withSeries(f.series())
-
-            f.service.completeSeries(COMPLETION_SERIES_ID, WINNER, null)
-
-            verify(exactly = 1) {
-                f.seriesRepo.complete(COMPLETION_SERIES_ID, any(), SeriesResult(WINNER, LOSER))
+                f.seriesRepo.setStatus(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, SeriesResult(WINNER, LOSER), false)
             }
             verify(exactly = 0) { f.gameRepo.getBySeriesId(any()) }
         }
 
-        "closing with no winner named sets the flags without writing a result" {
+        "patching a series emits series.updated with the stored status" {
             val f = CompletionFixture()
             f.withSeries(f.series())
 
-            f.service.completeSeries(COMPLETION_SERIES_ID, null, null)
-
-            verify(exactly = 1) { f.seriesRepo.complete(COMPLETION_SERIES_ID, any(), null) }
-        }
-
-        "completing an already-complete series is a conflict, not a silent overwrite" {
-            val f = CompletionFixture()
-            f.withSeries(f.series(completed = true, completedAt = Instant.parse("2026-07-14T23:12:04Z")))
-
-            shouldThrow<IllegalStateException> {
-                f.service.completeSeries(COMPLETION_SERIES_ID, LOSER, WINNER)
+            coroutineScope {
+                val first = async(start = CoroutineStart.UNDISPATCHED) { f.live.events.first() }
+                f.service.patchSeries(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, WINNER, false)
+                first.await() shouldBe
+                    LiveEvent(
+                        "series.updated",
+                        buildJsonObject {
+                            put("seriesId", COMPLETION_SERIES_ID.value)
+                            put("eventId", 1)
+                            put("status", "COMPLETE")
+                        },
+                    )
             }
-
-            verify(exactly = 0) { f.seriesRepo.complete(any(), any(), any()) }
         }
 
-        "a winner outside the series is rejected on its own, not via the loser check" {
+        "a double loss records no winner" {
             val f = CompletionFixture()
             f.withSeries(f.series())
 
-            shouldThrow<IllegalArgumentException> {
-                f.service.completeSeries(COMPLETION_SERIES_ID, STRANGER, null)
-            }
+            f.service.patchSeries(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, null, true)
 
-            verify(exactly = 0) { f.seriesRepo.complete(any(), any(), any()) }
+            verify(exactly = 1) { f.seriesRepo.setStatus(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, null, true) }
         }
 
-        "a winner outside the series is rejected when a loser is named too" {
+        "a winner and a double loss together are rejected" {
             val f = CompletionFixture()
             f.withSeries(f.series())
 
             shouldThrow<IllegalArgumentException> {
-                f.service.completeSeries(COMPLETION_SERIES_ID, STRANGER, LOSER)
+                f.service.patchSeries(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, WINNER, true)
             }
+
+            verify(exactly = 0) { f.seriesRepo.setStatus(any(), any(), any(), any()) }
         }
 
-        "a loser that contradicts the winner is rejected" {
+        "a winner or double loss on a status other than complete is rejected" {
             val f = CompletionFixture()
             f.withSeries(f.series())
 
             shouldThrow<IllegalArgumentException> {
-                f.service.completeSeries(COMPLETION_SERIES_ID, WINNER, WINNER)
+                f.service.patchSeries(COMPLETION_SERIES_ID, SeriesStatus.IN_PROGRESS, WINNER, false)
             }
+            shouldThrow<IllegalArgumentException> {
+                f.service.patchSeries(COMPLETION_SERIES_ID, SeriesStatus.CANCELLED, null, true)
+            }
+
+            verify(exactly = 0) { f.seriesRepo.setStatus(any(), any(), any(), any()) }
         }
 
-        "a loser without a winner is rejected" {
+        "a winner outside the series is rejected" {
             val f = CompletionFixture()
             f.withSeries(f.series())
 
             shouldThrow<IllegalArgumentException> {
-                f.service.completeSeries(COMPLETION_SERIES_ID, null, LOSER)
+                f.service.patchSeries(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, STRANGER, false)
+            }
+
+            verify(exactly = 0) { f.seriesRepo.setStatus(any(), any(), any(), any()) }
+        }
+
+        "a complete series can be patched again to correct its result" {
+            val f = CompletionFixture()
+            f.withSeries(f.series(SeriesStatus.COMPLETE))
+
+            f.service.patchSeries(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, LOSER, false)
+
+            verify(exactly = 1) {
+                f.seriesRepo.setStatus(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, SeriesResult(LOSER, WINNER), false)
             }
         }
 
-        "completing an unknown series is not found" {
+        "patching an unknown series is not found" {
             val f = CompletionFixture()
             every { f.seriesRepo.getById(COMPLETION_SERIES_ID) } returns null
 
             shouldThrow<NoSuchElementException> {
-                f.service.completeSeries(COMPLETION_SERIES_ID, WINNER, LOSER)
+                f.service.patchSeries(COMPLETION_SERIES_ID, SeriesStatus.COMPLETE, WINNER, false)
             }
         }
 
-        "reopening a complete series stamps reopenedAt" {
+        "a cancelled series is not closed by a later result" {
             val f = CompletionFixture()
-            f.withSeries(f.series(completed = true, completedAt = Instant.parse("2026-07-14T23:12:04Z")))
-            val stamped = slot<Instant>()
-
-            val reopened = f.service.reopenSeries(COMPLETION_SERIES_ID)
-
-            verify(exactly = 1) { f.seriesRepo.reopen(COMPLETION_SERIES_ID, capture(stamped)) }
-            stamped.isCaptured shouldBe true
-            reopened.completed shouldBe false
-        }
-
-        "reopening a series that is not complete is a conflict" {
-            val f = CompletionFixture()
-            f.withSeries(f.series())
-
-            shouldThrow<IllegalStateException> { f.service.reopenSeries(COMPLETION_SERIES_ID) }
-
-            verify(exactly = 0) { f.seriesRepo.reopen(any(), any()) }
-        }
-
-        "reopening an unknown series is not found" {
-            val f = CompletionFixture()
-            every { f.seriesRepo.getById(COMPLETION_SERIES_ID) } returns null
-
-            shouldThrow<NoSuchElementException> { f.service.reopenSeries(COMPLETION_SERIES_ID) }
-        }
-
-        "a reopened series is not closed again by a later result" {
-            val f = CompletionFixture()
-            val reopened = f.series(reopenedAt = Instant.parse("2026-07-15T09:00:00Z"))
-            f.withSeries(reopened)
+            f.withSeries(f.series(SeriesStatus.CANCELLED))
 
             f.service.evaluateCompletion(COMPLETION_SERIES_ID)
 
-            verify(exactly = 0) { f.seriesRepo.complete(any(), any(), any()) }
+            verify(exactly = 0) { f.seriesRepo.setStatus(any(), any(), any(), any()) }
             verify(exactly = 0) { f.gameRepo.getBySeriesId(any()) }
         }
 
-        "manual completion still works on a reopened series" {
-            val f = CompletionFixture()
-            f.withSeries(f.series(reopenedAt = Instant.parse("2026-07-15T09:00:00Z")))
-
-            f.service.completeSeries(COMPLETION_SERIES_ID, WINNER, LOSER)
-
-            verify(exactly = 1) {
-                f.seriesRepo.complete(COMPLETION_SERIES_ID, any(), SeriesResult(WINNER, LOSER))
+        "a series cannot hold both a winner and a double loss" {
+            shouldThrow<IllegalArgumentException> {
+                CompletionFixture().series().copy(result = SeriesResult(WINNER, LOSER), doubleLoss = true)
             }
         }
     })

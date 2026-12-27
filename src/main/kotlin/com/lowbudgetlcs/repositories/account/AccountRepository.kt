@@ -21,9 +21,11 @@ class AccountRepository(
     override fun getAccountByPuuid(puuid: Puuid): Account? =
         selectAccounts().where(RIOT_ACCOUNTS.RIOT_PUUID.eq(puuid.value)).fetchOne()?.let(::rowToAccount)
 
-    override fun getByPlayerId(playerId: PlayerId): List<Account> =
+    override fun getByPlayerId(playerId: PlayerId): List<Account> = getByPlayerIds(listOf(playerId))
+
+    override fun getByPlayerIds(playerIds: List<PlayerId>): List<Account> =
         selectAccounts()
-            .where(RIOT_ACCOUNTS.PLAYER_ID.eq(playerId.value))
+            .where(RIOT_ACCOUNTS.PLAYER_ID.`in`(playerIds.map { it.value }))
             .fetch()
             .mapNotNull(::rowToAccount)
 

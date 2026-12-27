@@ -5,7 +5,6 @@ package org.jooq.storage.tables.records
 
 
 import java.time.Instant
-import java.util.UUID
 
 import org.jooq.Record1
 import org.jooq.impl.UpdatableRecordImpl
@@ -18,9 +17,9 @@ import org.jooq.storage.tables.Sessions
 @Suppress("UNCHECKED_CAST")
 open class SessionsRecord() : UpdatableRecordImpl<SessionsRecord>(Sessions.SESSIONS) {
 
-    open var id: UUID?
+    open var tokenHash: String?
         set(value): Unit = set(0, value)
-        get(): UUID? = get(0) as UUID?
+        get(): String? = get(0) as String?
 
     open var userId: Int?
         set(value): Unit = set(1, value)
@@ -34,13 +33,13 @@ open class SessionsRecord() : UpdatableRecordImpl<SessionsRecord>(Sessions.SESSI
     // Primary key information
     // -------------------------------------------------------------------------
 
-    override fun key(): Record1<UUID?> = super.key() as Record1<UUID?>
+    override fun key(): Record1<String?> = super.key() as Record1<String?>
 
     /**
      * Create a detached, initialised SessionsRecord
      */
-    constructor(id: UUID? = null, userId: Int? = null, expiresAt: Instant? = null): this() {
-        this.id = id
+    constructor(tokenHash: String? = null, userId: Int? = null, expiresAt: Instant? = null): this() {
+        this.tokenHash = tokenHash
         this.userId = userId
         this.expiresAt = expiresAt
         resetChangedOnNotNull()

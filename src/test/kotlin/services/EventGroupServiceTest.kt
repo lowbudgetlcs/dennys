@@ -10,6 +10,7 @@ import com.lowbudgetlcs.domain.event.models.toRiotTournamentId
 import com.lowbudgetlcs.domain.event.models.types.EventStage
 import com.lowbudgetlcs.domain.event.models.types.EventStatus
 import com.lowbudgetlcs.domain.eventgroup.EventGroupService
+import com.lowbudgetlcs.domain.eventgroup.models.EventGroupUpdate
 import com.lowbudgetlcs.domain.eventgroup.models.NewEventGroup
 import com.lowbudgetlcs.domain.eventgroup.models.toEventGroup
 import com.lowbudgetlcs.domain.eventgroup.models.toEventGroupId
@@ -23,6 +24,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -30,7 +32,7 @@ class EventGroupServiceTest :
     FunSpec({
         val groupRepo = mockk<IEventGroupRepository>()
         val eventRepo = mockk<IEventRepository>()
-        val service = EventGroupService(groupRepo, eventRepo)
+        val service = EventGroupService(groupRepo, eventRepo, mockk())
         val newGroup =
             NewEventGroup(
                 name = "Test".toEventGroupName(),
@@ -110,7 +112,7 @@ class EventGroupServiceTest :
             every {
                 eventRepo.update(
                     expectedEvent1,
-                    EventUpdate(eventGroupId = PatchField.Value(expectedGroup2.id))
+                    EventUpdate(eventGroupId = PatchField.Value(expectedGroup2.id)),
                 )
             } returns
                 expectedEvent1.copy(
@@ -119,7 +121,7 @@ class EventGroupServiceTest :
             every {
                 eventRepo.update(
                     expectedEvent2,
-                    EventUpdate(eventGroupId = PatchField.Value(expectedGroup2.id))
+                    EventUpdate(eventGroupId = PatchField.Value(expectedGroup2.id)),
                 )
             } returns
                 expectedEvent2.copy(
@@ -128,5 +130,44 @@ class EventGroupServiceTest :
             val group = service.createEventGroup(newGroup)
             group.shouldNotBeNull()
             group shouldBe expectedGroup
+        }
+
+        test("removeEvent() refuses an event of another group") {
+            val event =
+                Event(
+                    id = 5.toEventId(),
+                    name = "Elsewhere".toEventName(),
+                    description = "".toEventDescription(),
+                    riotTournamentId = 1.toRiotTournamentId(),
+                    createdAt = Instant.now(),
+                    startDate = Instant.now(),
+                    endDate = Instant.now().plusSeconds(60),
+                    status = EventStatus.ACTIVE,
+                    eventGroupId = 8.toEventGroupId(),
+                    eventStages = setOf(EventStage.REGULAR_SEASON),
+                )
+            val events = mockk<IEventRepository>()
+            every { events.getById(event.id) } returns event
+
+            shouldThrow<NoSuchElementException> {
+                EventGroupService(groupRepo, events, mockk()).removeEvent(9.toEventGroupId(), event.id)
+            }
+            verify(exactly = 0) { events.update(any(), any()) }
+        }
+
+        test("patchEventGroup() lets a group keep its own name, but not take another's") {
+            val groups = mockk<IEventGroupRepository>()
+            val other = expectedGroup.copy(id = 9.toEventGroupId(), name = "Other".toEventGroupName())
+            every { groups.getById(expectedGroup.id) } returns expectedGroup
+            every { groups.getByName(expectedGroup.name) } returns expectedGroup
+            every { groups.getByName(other.name) } returns other
+            every { groups.update(expectedGroup) } returns expectedGroup
+            val patching = EventGroupService(groups, eventRepo, mockk())
+
+            patching.patchEventGroup(expectedGroup.id, EventGroupUpdate(expectedGroup.name)) shouldBe expectedGroup
+            shouldThrow<IllegalArgumentException> {
+                patching.patchEventGroup(expectedGroup.id, EventGroupUpdate(other.name))
+            }
+            verify(exactly = 1) { groups.update(any()) }
         }
     })

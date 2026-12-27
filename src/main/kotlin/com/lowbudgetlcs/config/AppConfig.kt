@@ -6,13 +6,18 @@ data class AppConfig(
     val riot: RiotConfig,
     val database: DatabaseConfig,
     val cookie: CookieConfig,
-    val cors: CorsConfig,
     val logging: LoggingConfig,
+    val admin: AdminSeedConfig? = null,
+)
+
+/** Set ADMIN__USERNAME and ADMIN__PASSWORD to create the first Admin on a database that has none. */
+data class AdminSeedConfig(
+    val username: String,
+    val password: Masked,
 )
 
 data class CookieConfig(
     val secure: Boolean,
-    val expiration: Long,
 )
 
 data class RiotConfig(
@@ -26,11 +31,6 @@ data class DatabaseConfig(
     val password: Masked,
 )
 
-data class CorsConfig(
-    val url: String? = null,
-    val scheme: String? = null,
-)
-
 data class LoggingConfig(
-    val cid: String
+    val cid: String,
 )

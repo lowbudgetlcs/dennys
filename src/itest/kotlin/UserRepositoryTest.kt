@@ -1,3 +1,4 @@
+import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.user.models.NewUser
 import com.lowbudgetlcs.domain.user.models.User
 import com.lowbudgetlcs.domain.user.models.toUser
@@ -12,6 +13,7 @@ import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.equality.shouldBeEqualToIgnoringFields
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
@@ -46,10 +48,10 @@ class UserRepositoryTest :
             NewUser(
                 username = username,
                 passwordHash = passwordHash,
-                roles = setOf("admin", "user"),
+                roles = setOf(Role.ADMIN, Role.ORGANIZER),
             )
 
-        val newUser2 = NewUser(username2, passwordHash, setOf("user"))
+        val newUser2 = NewUser(username2, passwordHash, setOf(Role.ORGANIZER))
 
         "getAll() starts empty" {
             val users = repo.getAll()
@@ -83,5 +85,19 @@ class UserRepositoryTest :
             shouldThrow<IntegrityConstraintViolationException> {
                 repo.insert(newUser)
             }
+        }
+
+        "update() changes only the given fields, and a missing user is null" {
+            val user = repo.getByUsername(username2)!!
+            val demoted = repo.update(user.id, setOf(Role.ADMIN), null)!!
+            demoted.roles shouldBe setOf(Role.ADMIN)
+            demoted.isActive shouldBe true
+
+            val deactivated = repo.update(user.id, null, false)!!
+            deactivated.roles shouldBe setOf(Role.ADMIN)
+            deactivated.isActive shouldBe false
+
+            repo.update(user.id, null, null) shouldBe deactivated
+            repo.update(Int.MAX_VALUE.toUserId(), null, false).shouldBeNull()
         }
     })

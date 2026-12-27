@@ -3,7 +3,9 @@ package com.lowbudgetlcs.api.routes.v1.player
 import io.ktor.resources.Resource
 
 @Resource("/")
-class PlayerResources {
+class PlayerResources(
+    val name: String? = null,
+) {
     @Resource("{playerId}")
     data class ById(
         val parent: PlayerResources = PlayerResources(),
@@ -12,6 +14,12 @@ class PlayerResources {
 
     @Resource("{playerId}/teams")
     data class ByIdTeams(
+        val parent: PlayerResources = PlayerResources(),
+        val playerId: Int,
+    )
+
+    @Resource("{playerId}/history")
+    data class ByIdHistory(
         val parent: PlayerResources = PlayerResources(),
         val playerId: Int,
     )
