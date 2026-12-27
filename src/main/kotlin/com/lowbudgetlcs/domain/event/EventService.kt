@@ -1,6 +1,5 @@
 package com.lowbudgetlcs.domain.event
 
-import com.lowbudgetlcs.domain.PatchField
 import com.lowbudgetlcs.domain.event.models.Event
 import com.lowbudgetlcs.domain.event.models.EventQuery
 import com.lowbudgetlcs.domain.event.models.EventUpdate
@@ -17,7 +16,6 @@ import com.lowbudgetlcs.domain.series.models.SeriesQuery
 import com.lowbudgetlcs.domain.series.models.filterByParticipants
 import com.lowbudgetlcs.domain.series.models.filterByStage
 import com.lowbudgetlcs.domain.series.models.filterByStatus
-import com.lowbudgetlcs.domain.team.models.TeamUpdate
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.gateways.GatewayException
 import com.lowbudgetlcs.gateways.riot.tournament.IRiotTournamentGateway
@@ -112,9 +110,7 @@ class EventService(
     ): EventWithTeams {
         logger.debug("Adding team '$teamId' to event '$eventId'...")
         validateTeam(eventId, teamId)
-        val team = teamRepo.getById(teamId) ?: throw NoSuchElementException("Team with id '${teamId.value}' not found.")
-        val teamPatch = TeamUpdate(eventId = PatchField.Value(eventId))
-        teamRepo.update(team, teamPatch) ?: throw DatabaseException("Failed to add team to event.")
+        teamRepo.addToEvent(teamId, eventId)
         return getEventWithTeams(eventId)
     }
 
@@ -124,9 +120,9 @@ class EventService(
     ): EventWithTeams {
         logger.debug("Removing team '$teamId' from event '$eventId'...")
         validateTeam(eventId, teamId)
-        val team = teamRepo.getById(teamId) ?: throw NoSuchElementException("Team with id '${teamId.value}' not found.")
-        val teamPatch = TeamUpdate(eventId = PatchField.Value(null))
-        teamRepo.update(team, teamPatch) ?: throw DatabaseException("Failed to add team to event.")
+        if (!teamRepo.removeFromEvent(teamId, eventId)) {
+            throw NoSuchElementException("Team '${teamId.value}' is not in event '${eventId.value}'.")
+        }
         return getEventWithTeams(eventId)
     }
 

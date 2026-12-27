@@ -81,8 +81,8 @@ class SeriesService(
         require(series.totalGames > 0) { "A series must contain at least 1 game." }
         val validate = { id: TeamId ->
             logger.debug("Validating team '$id' exists and is participating in event '${series.eventId}'...")
-            val team = teamRepo.getById(id) ?: throw NoSuchElementException("Team with id $id not found")
-            check(team.eventId == series.eventId) { "Team with id $id is not part of the event" }
+            teamRepo.getById(id) ?: throw NoSuchElementException("Team with id $id not found")
+            check(teamRepo.isInEvent(id, series.eventId)) { "Team with id $id is not part of the event" }
         }
         validate(series.participantIds.first)
         validate(series.participantIds.second)

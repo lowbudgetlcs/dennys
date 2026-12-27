@@ -18,11 +18,14 @@ import com.lowbudgetlcs.gateways.riot.tournament.IRiotTournamentGateway
 import com.lowbudgetlcs.repositories.event.IEventRepository
 import com.lowbudgetlcs.repositories.series.ISeriesRepository
 import com.lowbudgetlcs.repositories.team.ITeamRepository
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
+import io.mockk.runs
+import io.mockk.verify
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -53,33 +56,33 @@ class AddRemoveTeamTest :
             NewTeam(
                 name = "TEST".toTeamName(),
             )
-        val expectedTeam = newTeam.toTeam(0.toTeamId(), eventId = expectedEvent.id)
+        val expectedTeam = newTeam.toTeam(0.toTeamId())
         val expectedEventWithTeams = expectedEvent.toEventWithTeams(listOf(expectedTeam))
 
-        test("addTeam() associates a team with an event") {
+        test("addTeam() enters a team into an event") {
             every { eventRepo.getById(expectedEvent.id) } returns expectedEvent
             every { teamRepo.getById(expectedTeam.id) } returns expectedTeam
-            every {
-                teamRepo.update(any(), any())
-            } returns expectedTeam
+            every { teamRepo.addToEvent(expectedTeam.id, expectedEvent.id) } just runs
             every { teamRepo.getByEventId(expectedEvent.id) } returns listOf(expectedTeam)
-            val event = service.addTeam(expectedEvent.id, expectedTeam.id)
-            event.shouldNotBeNull()
-            event shouldBe expectedEventWithTeams
+
+            service.addTeam(expectedEvent.id, expectedTeam.id) shouldBe expectedEventWithTeams
+            verify(exactly = 1) { teamRepo.addToEvent(expectedTeam.id, expectedEvent.id) }
         }
 
-        test("remove() sets eventId to null") {
+        test("removeTeam() takes a team out of an event") {
             every { eventRepo.getById(expectedEvent.id) } returns expectedEvent
             every { teamRepo.getById(expectedTeam.id) } returns expectedTeam
-            every {
-                teamRepo.update(
-                    any(),
-                    any(),
-                )
-            } returns expectedTeam.copy(eventId = null)
-            every { teamRepo.getByEventId(expectedEvent.id) } returns listOf(expectedTeam)
-            val event = service.addTeam(expectedEvent.id, expectedTeam.id)
-            event.shouldNotBeNull()
-            event shouldBe expectedEventWithTeams
+            every { teamRepo.removeFromEvent(expectedTeam.id, expectedEvent.id) } returns true
+            every { teamRepo.getByEventId(expectedEvent.id) } returns emptyList()
+
+            service.removeTeam(expectedEvent.id, expectedTeam.id).teams shouldBe emptyList()
+        }
+
+        test("removeTeam() throws if the team is not in the event") {
+            every { eventRepo.getById(expectedEvent.id) } returns expectedEvent
+            every { teamRepo.getById(expectedTeam.id) } returns expectedTeam
+            every { teamRepo.removeFromEvent(expectedTeam.id, expectedEvent.id) } returns false
+
+            shouldThrow<NoSuchElementException> { service.removeTeam(expectedEvent.id, expectedTeam.id) }
         }
     })

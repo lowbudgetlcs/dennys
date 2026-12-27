@@ -27,10 +27,6 @@ open class TeamsRecord() : UpdatableRecordImpl<TeamsRecord>(Teams.TEAMS) {
         set(value): Unit = set(2, value)
         get(): String? = get(2) as String?
 
-    open var eventId: Int?
-        set(value): Unit = set(3, value)
-        get(): Int? = get(3) as Int?
-
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -40,11 +36,10 @@ open class TeamsRecord() : UpdatableRecordImpl<TeamsRecord>(Teams.TEAMS) {
     /**
      * Create a detached, initialised TeamsRecord
      */
-    constructor(id: Int? = null, name: String? = null, logo: String? = null, eventId: Int? = null): this() {
+    constructor(id: Int? = null, name: String? = null, logo: String? = null): this() {
         this.id = id
         this.name = name
         this.logo = logo
-        this.eventId = eventId
         resetChangedOnNotNull()
     }
 }

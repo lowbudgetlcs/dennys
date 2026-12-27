@@ -1179,7 +1179,6 @@ paths:
             Invalid resource state
 
             Possible reasons:
-            - Team is already assigned to a different event
             - One or more players on this team are already assigned to a different team in this event
           content:
             application/json:
@@ -1218,7 +1217,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/EventWithTeamsDto"
         "404":
-          description: Event or team not found
+          description: Event or team not found, or the team is not in the event
           content:
             application/json:
               schema:
@@ -2616,6 +2615,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "409":
+          description: Another team already has this name, ignoring case
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "422":
           description: Validation exception
           content:
@@ -2700,6 +2705,12 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Team not found
+        "409":
+          description: Another team already has this name, ignoring case
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         default:
           description: Unexpected error
           content:
@@ -2714,7 +2725,7 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
   /api/v1/team/{teamId}/players:
     get:
-      summary: Get a team with all the players included
+      summary: Get a team with its roster in one event
       description: "Requires: `teams:read`"
       operationId: getPlayersOnTeam
       x-required-scope: teams:read
@@ -2727,17 +2738,27 @@ paths:
           description: ID of the team
           schema:
             type: integer
+        - name: eventId
+          in: query
+          required: true
+          description: The event whose roster this is about
+          schema:
+            type: integer
       responses:
         "200":
           description: Players on the team
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/TeamWithPlayersDto"
+                $ref: "#/components/schemas/TeamWithPlayersDto"
+        "400":
+          description: "`eventId` is missing or not a number"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
-          description: Team not found
+          description: Team not found, or not in the event
         default:
           description: Unexpected error
           content:
@@ -2751,7 +2772,7 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
-      summary: Add a player to a team
+      summary: Add a player to a team's roster in an event
       description: "Requires: `teams:write`"
       operationId: addPlayerToTeam
       x-required-scope: teams:write
@@ -2776,8 +2797,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TeamWithPlayersDto"
+        "400":
+          description: "`eventId` is missing or not a number"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
-          description: Team or player not found
+          description: Team or player not found, or the team is not in the event
         "409":
           description: |
             Invalid resource state
@@ -2797,7 +2824,7 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
   /api/v1/team/{teamId}/players/{playerId}:
     delete:
-      summary: Remove a player from a team
+      summary: Remove a player from a team's roster in an event
       description: "Requires: `teams:write`"
       operationId: removePlayerFromTeam
       x-required-scope: teams:write
@@ -2814,6 +2841,12 @@ paths:
           required: true
           schema:
             type: integer
+        - name: eventId
+          in: query
+          required: true
+          description: The event whose roster this is about
+          schema:
+            type: integer
       responses:
         "200":
           description: Player removed
@@ -2821,8 +2854,14 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TeamWithPlayersDto"
+        "400":
+          description: "`eventId` is missing or not a number"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "404":
-          description: Team or player not found
+          description: Team or player not found, or the team is not in the event
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4684,15 +4723,13 @@ components:
           type: string
         logo:
           type: string
-        eventId:
-          type: integer
-          nullable: true
 
     TeamWithPlayersDto:
       type: object
       required:
         - id
         - name
+        - eventId
         - players
       properties:
         id:
@@ -4703,7 +4740,7 @@ components:
           type: string
         eventId:
           type: integer
-          nullable: true
+          description: The event this roster belongs to
         players:
           type: array
           items:
@@ -4713,9 +4750,13 @@ components:
       type: object
       required:
         - playerId
+        - eventId
       properties:
         playerId:
           type: integer
+        eventId:
+          type: integer
+          description: The event whose roster the player joins
 
     # Series Schema
     SeriesDto:

@@ -8,6 +8,6 @@ data class TeamWithPlayersDto(
     val id: Int,
     val name: String,
     val logo: String?,
-    val eventId: Int?,
+    val eventId: Int,
     val players: List<PlayerDto>,
 )

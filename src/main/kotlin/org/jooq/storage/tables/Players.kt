@@ -33,14 +33,10 @@ import org.jooq.storage.Dennys
 import org.jooq.storage.keys.PLAYERS_DISCORD_ID_KEY
 import org.jooq.storage.keys.PLAYERS_NAME_KEY
 import org.jooq.storage.keys.PLAYERS_PKEY
-import org.jooq.storage.keys.PLAYERS_TO_EVENT__PLAYERS_TO_EVENT_PLAYER_FKEY
 import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_PLAYER_FKEY
 import org.jooq.storage.keys.RIOT_ACCOUNTS__RIOT_ACCOUNTS_PLAYER_ID_FKEY
-import org.jooq.storage.tables.Events.EventsPath
-import org.jooq.storage.tables.PlayersToEvent.PlayersToEventPath
 import org.jooq.storage.tables.PlayersToTeam.PlayersToTeamPath
 import org.jooq.storage.tables.RiotAccounts.RiotAccountsPath
-import org.jooq.storage.tables.Teams.TeamsPath
 import org.jooq.storage.tables.records.PlayersRecord
 
 
@@ -132,22 +128,6 @@ open class Players(
     override fun getPrimaryKey(): UniqueKey<PlayersRecord> = PLAYERS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<PlayersRecord>> = listOf(PLAYERS_DISCORD_ID_KEY, PLAYERS_NAME_KEY)
 
-    private lateinit var _playersToEvent: PlayersToEventPath
-
-    /**
-     * Get the implicit to-many join path to the
-     * <code>dennys.players_to_event</code> table
-     */
-    fun playersToEvent(): PlayersToEventPath {
-        if (!this::_playersToEvent.isInitialized)
-            _playersToEvent = PlayersToEventPath(this, null, PLAYERS_TO_EVENT__PLAYERS_TO_EVENT_PLAYER_FKEY.inverseKey)
-
-        return _playersToEvent;
-    }
-
-    val playersToEvent: PlayersToEventPath
-        get(): PlayersToEventPath = playersToEvent()
-
     private lateinit var _playersToTeam: PlayersToTeamPath
 
     /**
@@ -179,20 +159,6 @@ open class Players(
 
     val riotAccounts: RiotAccountsPath
         get(): RiotAccountsPath = riotAccounts()
-
-    /**
-     * Get the implicit many-to-many join path to the <code>dennys.events</code>
-     * table
-     */
-    val events: EventsPath
-        get(): EventsPath = playersToEvent().events()
-
-    /**
-     * Get the implicit many-to-many join path to the <code>dennys.teams</code>
-     * table
-     */
-    val teams: TeamsPath
-        get(): TeamsPath = playersToTeam().teams()
     override fun `as`(alias: String): Players = Players(DSL.name(alias), this)
     override fun `as`(alias: Name): Players = Players(alias, this)
     override fun `as`(alias: Table<*>): Players = Players(alias.qualifiedName, this)

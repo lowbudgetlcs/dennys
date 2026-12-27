@@ -70,14 +70,12 @@ class SeriesServiceTest :
                 id = 1.toTeamId(),
                 name = "testing".toTeamName(),
                 logo = "abcd",
-                eventId = event.id,
             )
         val team2 =
             Team(
                 id = 2.toTeamId(),
                 name = "testing2".toTeamName(),
                 logo = "abcddsa",
-                eventId = event.id,
             )
         val participatingTeams =
             Pair(
@@ -106,10 +104,21 @@ class SeriesServiceTest :
             every { seriesRepo.insert(newSeries) } returns expectedSeries
             every { teamRepo.getById(participatingTeams.first) } returns team1
             every { teamRepo.getById(participatingTeams.second) } returns team2
+            every { teamRepo.isInEvent(any(), event.id) } returns true
 
             service.createSeries(newSeries) shouldBe expectedSeries
 
             verify(exactly = 1) { seriesRepo.insert(newSeries) }
+        }
+
+        "createSeries fails if a team is not in the event" {
+            every { teamRepo.getById(participatingTeams.first) } returns team1
+            every { teamRepo.getById(participatingTeams.second) } returns team2
+            every { teamRepo.isInEvent(team1.id, event.id) } returns true
+            every { teamRepo.isInEvent(team2.id, event.id) } returns false
+
+            shouldThrow<IllegalStateException> { service.createSeries(newSeries) }
+            verify(exactly = 0) { seriesRepo.insert(any()) }
         }
 
         "createSeries fails for 0 games to win" {

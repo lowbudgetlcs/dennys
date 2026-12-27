@@ -35,13 +35,11 @@ import org.jooq.storage.Dennys
 import org.jooq.storage.keys.EVENTS_NAME_KEY
 import org.jooq.storage.keys.EVENTS_PKEY
 import org.jooq.storage.keys.EVENTS__EVENTS_EVENT_GROUP_ID_FKEY
-import org.jooq.storage.keys.PLAYERS_TO_EVENT__PLAYERS_TO_EVENT_EVENT_FKEY
 import org.jooq.storage.keys.SERIES__SERIES_EVENT_ID_FKEY
-import org.jooq.storage.keys.TEAMS__TEAMS_EVENT_ID_FKEY
+import org.jooq.storage.keys.TEAM_EVENTS__TEAM_EVENTS_EVENT_ID_FKEY
 import org.jooq.storage.tables.EventGroups.EventGroupsPath
-import org.jooq.storage.tables.Players.PlayersPath
-import org.jooq.storage.tables.PlayersToEvent.PlayersToEventPath
 import org.jooq.storage.tables.Series.SeriesPath
+import org.jooq.storage.tables.TeamEvents.TeamEventsPath
 import org.jooq.storage.tables.Teams.TeamsPath
 import org.jooq.storage.tables.records.EventsRecord
 
@@ -185,22 +183,6 @@ open class Events(
     val eventGroups: EventGroupsPath
         get(): EventGroupsPath = eventGroups()
 
-    private lateinit var _playersToEvent: PlayersToEventPath
-
-    /**
-     * Get the implicit to-many join path to the
-     * <code>dennys.players_to_event</code> table
-     */
-    fun playersToEvent(): PlayersToEventPath {
-        if (!this::_playersToEvent.isInitialized)
-            _playersToEvent = PlayersToEventPath(this, null, PLAYERS_TO_EVENT__PLAYERS_TO_EVENT_EVENT_FKEY.inverseKey)
-
-        return _playersToEvent;
-    }
-
-    val playersToEvent: PlayersToEventPath
-        get(): PlayersToEventPath = playersToEvent()
-
     private lateinit var _series: SeriesPath
 
     /**
@@ -217,27 +199,28 @@ open class Events(
     val series: SeriesPath
         get(): SeriesPath = series()
 
-    private lateinit var _teams: TeamsPath
+    private lateinit var _teamEvents: TeamEventsPath
 
     /**
-     * Get the implicit to-many join path to the <code>dennys.teams</code> table
+     * Get the implicit to-many join path to the <code>dennys.team_events</code>
+     * table
      */
-    fun teams(): TeamsPath {
-        if (!this::_teams.isInitialized)
-            _teams = TeamsPath(this, null, TEAMS__TEAMS_EVENT_ID_FKEY.inverseKey)
+    fun teamEvents(): TeamEventsPath {
+        if (!this::_teamEvents.isInitialized)
+            _teamEvents = TeamEventsPath(this, null, TEAM_EVENTS__TEAM_EVENTS_EVENT_ID_FKEY.inverseKey)
 
-        return _teams;
+        return _teamEvents;
     }
 
-    val teams: TeamsPath
-        get(): TeamsPath = teams()
+    val teamEvents: TeamEventsPath
+        get(): TeamEventsPath = teamEvents()
 
     /**
-     * Get the implicit many-to-many join path to the
-     * <code>dennys.players</code> table
+     * Get the implicit many-to-many join path to the <code>dennys.teams</code>
+     * table
      */
-    val players: PlayersPath
-        get(): PlayersPath = playersToEvent().players()
+    val teams: TeamsPath
+        get(): TeamsPath = teamEvents().teams()
     override fun `as`(alias: String): Events = Events(DSL.name(alias), this)
     override fun `as`(alias: Name): Events = Events(alias, this)
     override fun `as`(alias: Table<*>): Events = Events(alias.qualifiedName, this)

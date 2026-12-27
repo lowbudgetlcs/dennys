@@ -23,7 +23,7 @@ interface ITeamRepository {
 
     fun getBySeriesId(seriesId: SeriesId): List<Team>
 
-    fun getByName(name: TeamName): List<Team>
+    fun getByName(name: TeamName): Team?
 
     fun getTeamIdsByPuuids(puuids: List<Puuid>): List<TeamId>
 
@@ -32,13 +32,33 @@ interface ITeamRepository {
         update: TeamUpdate,
     ): Team?
 
+    fun isInEvent(
+        teamId: TeamId,
+        eventId: EventId,
+    ): Boolean
+
+    /** Does nothing if the team is already in the event. */
+    fun addToEvent(
+        teamId: TeamId,
+        eventId: EventId,
+    )
+
+    /** @return false if the team wasn't in the event. */
+    fun removeFromEvent(
+        teamId: TeamId,
+        eventId: EventId,
+    ): Boolean
+
     fun insertPlayerTeamLink(
         teamId: TeamId,
+        eventId: EventId,
         playerId: PlayerId,
-    ): Team?
+    )
 
+    /** @return false if the player wasn't on the roster. */
     fun deletePlayerTeamLink(
         teamId: TeamId,
+        eventId: EventId,
         playerId: PlayerId,
-    ): Team?
+    ): Boolean
 }

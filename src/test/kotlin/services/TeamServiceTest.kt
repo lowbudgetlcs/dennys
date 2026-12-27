@@ -1,7 +1,11 @@
 package services
 
-import com.lowbudgetlcs.domain.team.TeamService
 import com.lowbudgetlcs.domain.PatchField
+import com.lowbudgetlcs.domain.event.models.types.EventId
+import com.lowbudgetlcs.domain.player.models.Player
+import com.lowbudgetlcs.domain.player.models.types.PlayerId
+import com.lowbudgetlcs.domain.player.models.types.PlayerName
+import com.lowbudgetlcs.domain.team.TeamService
 import com.lowbudgetlcs.domain.team.models.NewTeam
 import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.TeamUpdate
@@ -36,9 +40,9 @@ class TeamServiceTest :
                     id = TeamId(1),
                     name = TeamName("Golden Guardians"),
                     logo = null,
-                    eventId = null,
                 )
 
+            every { teamRepo.getByName(newTeam.name) } returns null
             every { teamRepo.insert(newTeam) } returns created
 
             service.createTeam(newTeam) shouldBe created
@@ -62,8 +66,8 @@ class TeamServiceTest :
         }
 
         "getAllTeams returns teamRepo data" {
-            val t1 = Team(TeamId(1), TeamName("abcd"), null, null)
-            val t2 = Team(TeamId(2), TeamName("cdas"), "b.png", null)
+            val t1 = Team(TeamId(1), TeamName("abcd"), null)
+            val t2 = Team(TeamId(2), TeamName("cdas"), "b.png")
 
             every { teamRepo.getAll() } returns listOf(t1, t2)
 
@@ -86,11 +90,11 @@ class TeamServiceTest :
         "update() correctly updates name" {
             val id = 5.toTeamId()
             val newName = "New".toTeamName()
-            val original = Team(id, "Original".toTeamName(), null, null)
+            val original = Team(id, "Original".toTeamName(), null)
             val updated = original.copy(name = newName)
 
             every { teamRepo.getById(id) } returns original
-            every { teamRepo.getByName(newName)} returns listOf()
+            every { teamRepo.getByName(newName) } returns null
             every { teamRepo.update(any(), any()) } returns updated
 
             service.patchTeam(id, TeamUpdate(name = "New".toTeamName())) shouldBe updated
@@ -100,7 +104,7 @@ class TeamServiceTest :
 
         "update() correctly sets logo name" {
             val id = TeamId(7)
-            val original = Team(id, "Original".toTeamName(), null, null)
+            val original = Team(id, "Original".toTeamName(), null)
             val updated = original.copy(logo = "Logo")
 
             every { teamRepo.getById(id) } returns original
@@ -109,5 +113,42 @@ class TeamServiceTest :
             service.patchTeam(id, TeamUpdate(logo = PatchField.Value("logo.png"))) shouldBe updated
 
             verify(exactly = 1) { teamRepo.update(any(), any()) }
+        }
+
+        "a team name can only belong to one team, but a team may keep its own" {
+            val lurkers = Team(TeamId(1), "Lurkers".toTeamName(), null)
+            val other = Team(TeamId(2), "Others".toTeamName(), null)
+            every { teamRepo.getByName("lurkers".toTeamName()) } returns lurkers
+            every { teamRepo.getById(lurkers.id) } returns lurkers
+            every { teamRepo.getById(other.id) } returns other
+            every { teamRepo.update(lurkers, any()) } returns lurkers.copy(name = "lurkers".toTeamName())
+
+            shouldThrow<IllegalStateException> { service.createTeam(NewTeam("lurkers".toTeamName())) }
+            shouldThrow<IllegalStateException> { service.patchTeam(other.id, TeamUpdate("lurkers".toTeamName())) }
+            service.patchTeam(lurkers.id, TeamUpdate("lurkers".toTeamName())).name.value shouldBe "lurkers"
+            verify(exactly = 0) { teamRepo.insert(any()) }
+        }
+
+        "the roster of a team that is not in the event is not found" {
+            val team = Team(TeamId(1), "Lurkers".toTeamName(), null)
+            val eventId = EventId(9)
+            every { teamRepo.getById(team.id) } returns team
+            every { teamRepo.isInEvent(team.id, eventId) } returns false
+
+            shouldThrow<NoSuchElementException> { service.getTeamWithPlayers(team.id, eventId) }
+            shouldThrow<NoSuchElementException> { service.addPlayerToTeam(PlayerId(1), team.id, eventId) }
+            shouldThrow<NoSuchElementException> { service.removePlayerFromTeam(PlayerId(1), team.id, eventId) }
+        }
+
+        "removing a player who is not on the roster is not found" {
+            val team = Team(TeamId(1), "Lurkers".toTeamName(), null)
+            val player = Player(PlayerId(3), PlayerName("ruuffian"))
+            val eventId = EventId(9)
+            every { teamRepo.getById(team.id) } returns team
+            every { teamRepo.isInEvent(team.id, eventId) } returns true
+            every { playerRepo.getById(player.id) } returns player
+            every { teamRepo.deletePlayerTeamLink(team.id, eventId, player.id) } returns false
+
+            shouldThrow<NoSuchElementException> { service.removePlayerFromTeam(player.id, team.id, eventId) }
         }
     })

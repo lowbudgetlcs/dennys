@@ -1,4 +1,5 @@
 import com.lowbudgetlcs.domain.PatchField
+import com.lowbudgetlcs.domain.event.models.toEventId
 import com.lowbudgetlcs.domain.player.models.NewPlayer
 import com.lowbudgetlcs.domain.player.models.PlayerUpdate
 import com.lowbudgetlcs.domain.player.models.toDiscordId
@@ -41,8 +42,8 @@ class PlayerRepositoryTest :
             repo.getById((-1).toPlayerId()) shouldBe null
         }
 
-        "getByTeamId returns empty list." {
-            repo.getByTeamId((-1).toTeamId()).shouldHaveSize(0)
+        "getRoster returns empty list." {
+            repo.getRoster((-1).toTeamId(), (-1).toEventId()).shouldHaveSize(0)
         }
 
         "insert succeeds and getById fetches the same player." {

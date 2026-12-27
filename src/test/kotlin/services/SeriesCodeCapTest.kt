@@ -136,8 +136,8 @@ private class CapFixture(
         every { seriesRepo.markInProgress(any()) } returns Unit
         every { codeRepo.getBySeriesId(CAP_SERIES_ID) } returns codes
         every { gameRepo.getBySeriesId(CAP_SERIES_ID) } returns games
-        every { teamRepo.getById(CAP_BLUE) } returns Team(CAP_BLUE, "Blue".toTeamName(), null, CAP_EVENT_ID)
-        every { teamRepo.getById(CAP_RED) } returns Team(CAP_RED, "Red".toTeamName(), null, CAP_EVENT_ID)
+        every { teamRepo.getById(CAP_BLUE) } returns Team(CAP_BLUE, "Blue".toTeamName(), null)
+        every { teamRepo.getById(CAP_RED) } returns Team(CAP_RED, "Red".toTeamName(), null)
         every { eventRepo.getById(CAP_EVENT_ID) } returns event
         coEvery { gateway.getGames(any()) } returns emptyList()
         coEvery { gateway.getCode(any(), any()) } returns RiotShortcodeDto(listOf("SHORT-NEW"))
