@@ -10,6 +10,7 @@ import kotlin.collections.List
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
+import org.jooq.Index
 import org.jooq.InverseForeignKey
 import org.jooq.Name
 import org.jooq.Path
@@ -29,6 +30,7 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.indexes.TEAM_EVENTS_EVENT_ID_IDX
 import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_EVENT_FKEY
 import org.jooq.storage.keys.TEAM_EVENTS_PKEY
 import org.jooq.storage.keys.TEAM_EVENTS__TEAM_EVENTS_EVENT_ID_FKEY
@@ -118,6 +120,7 @@ open class TeamEvents(
         override fun `as`(alias: Table<*>): TeamEventsPath = TeamEventsPath(alias.qualifiedName, this)
     }
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
+    override fun getIndexes(): List<Index> = listOf(TEAM_EVENTS_EVENT_ID_IDX)
     override fun getPrimaryKey(): UniqueKey<TeamEventsRecord> = TEAM_EVENTS_PKEY
     override fun getReferences(): List<ForeignKey<TeamEventsRecord, *>> = listOf(TEAM_EVENTS__TEAM_EVENTS_EVENT_ID_FKEY, TEAM_EVENTS__TEAM_EVENTS_TEAM_ID_FKEY)
 

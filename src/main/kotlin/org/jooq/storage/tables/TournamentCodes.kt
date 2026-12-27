@@ -13,6 +13,7 @@ import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.ForeignKey
 import org.jooq.Identity
+import org.jooq.Index
 import org.jooq.InverseForeignKey
 import org.jooq.Name
 import org.jooq.Path
@@ -32,6 +33,7 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.indexes.TOURNAMENT_CODES_SERIES_ID_IDX
 import org.jooq.storage.keys.GAMES__GAMES_TOURNAMENT_CODE_ID_FKEY
 import org.jooq.storage.keys.TOURNAMENT_CODES_PKEY
 import org.jooq.storage.keys.TOURNAMENT_CODES_SHORTCODE_KEY
@@ -143,6 +145,7 @@ open class TournamentCodes(
         override fun `as`(alias: Table<*>): TournamentCodesPath = TournamentCodesPath(alias.qualifiedName, this)
     }
     override fun getSchema(): Schema? = if (aliased()) null else Dennys.DENNYS
+    override fun getIndexes(): List<Index> = listOf(TOURNAMENT_CODES_SERIES_ID_IDX)
     override fun getIdentity(): Identity<TournamentCodesRecord, Int?> = super.getIdentity() as Identity<TournamentCodesRecord, Int?>
     override fun getPrimaryKey(): UniqueKey<TournamentCodesRecord> = TOURNAMENT_CODES_PKEY
     override fun getUniqueKeys(): List<UniqueKey<TournamentCodesRecord>> = listOf(TOURNAMENT_CODES_SHORTCODE_KEY)

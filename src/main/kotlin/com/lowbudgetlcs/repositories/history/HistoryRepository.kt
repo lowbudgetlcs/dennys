@@ -21,8 +21,10 @@ import org.jooq.DSLContext
 import org.jooq.Record
 import org.jooq.Record2
 import org.jooq.Select
+import org.jooq.impl.DSL.condition
 import org.jooq.impl.DSL.exists
 import org.jooq.impl.DSL.field
+import org.jooq.impl.DSL.lateral
 import org.jooq.impl.DSL.multiset
 import org.jooq.impl.DSL.row
 import org.jooq.impl.DSL.select
@@ -34,6 +36,7 @@ import org.jooq.storage.tables.references.GAME_RESULTS
 import org.jooq.storage.tables.references.PLAYERS
 import org.jooq.storage.tables.references.PLAYERS_TO_TEAM
 import org.jooq.storage.tables.references.PLAYER_GAME_STATS_V1
+import org.jooq.storage.tables.references.RIOT_ACCOUNTS
 import org.jooq.storage.tables.references.RIOT_MATCH_DATA
 import org.jooq.storage.tables.references.SERIES
 import org.jooq.storage.tables.references.SERIES_RESULTS
@@ -57,11 +60,35 @@ class HistoryRepository(
                 .from(PLAYERS_TO_TEAM)
                 .where(PLAYERS_TO_TEAM.PLAYER_ID.eq(id.value))
                 .union(
-                    select(PLAYER_GAME_STATS_V1.TEAM_ID, PLAYER_GAME_STATS_V1.EVENT_ID)
-                        .from(PLAYER_GAME_STATS_V1)
-                        .where(PLAYER_GAME_STATS_V1.PLAYER_ID.eq(id.value)),
+                    selectTeamsPlayedFor(id),
                 ),
         )
+
+    /**
+     * Finds the player's games through the index on each match's participants, then opens only those matches. The
+     * lateral `OFFSET 0` keeps Postgres from flattening the view and parsing every stored match instead.
+     */
+    private fun selectTeamsPlayedFor(id: PlayerId): Select<Record2<Int?, Int?>> {
+        val inMatch =
+            condition(
+                "{0}->'metadata'->'participants' @> jsonb_build_array({1})",
+                RIOT_MATCH_DATA.MATCH,
+                RIOT_ACCOUNTS.RIOT_PUUID,
+            )
+        val played =
+            select(PLAYER_GAME_STATS_V1.TEAM_ID, PLAYER_GAME_STATS_V1.EVENT_ID)
+                .from(PLAYER_GAME_STATS_V1)
+                .where(PLAYER_GAME_STATS_V1.GAME_ID.eq(RIOT_MATCH_DATA.GAME_ID))
+                .and(PLAYER_GAME_STATS_V1.PLAYER_ID.eq(id.value))
+                .offset(0)
+                .asTable("played")
+        return select(played.field(PLAYER_GAME_STATS_V1.TEAM_ID)!!, played.field(PLAYER_GAME_STATS_V1.EVENT_ID)!!)
+            .from(RIOT_ACCOUNTS)
+            .join(RIOT_MATCH_DATA)
+            .on(inMatch)
+            .crossJoin(lateral(played))
+            .where(RIOT_ACCOUNTS.PLAYER_ID.eq(id.value))
+    }
 
     private fun getSeasons(teamsInEvents: Select<Record2<Int?, Int?>>): List<TeamSeason> =
         dsl

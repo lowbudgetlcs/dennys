@@ -8,8 +8,12 @@ import org.jooq.Index
 import org.jooq.impl.DSL
 import org.jooq.impl.Internal
 import org.jooq.storage.tables.PlayersToTeam
+import org.jooq.storage.tables.RiotAccounts
 import org.jooq.storage.tables.Series
 import org.jooq.storage.tables.Sessions
+import org.jooq.storage.tables.TeamEvents
+import org.jooq.storage.tables.TeamToSeries
+import org.jooq.storage.tables.TournamentCodes
 
 
 
@@ -18,5 +22,11 @@ import org.jooq.storage.tables.Sessions
 // -------------------------------------------------------------------------
 
 val PLAYERS_TO_TEAM_ACTIVE_KEY: Index = Internal.createIndex(DSL.name("players_to_team_active_key"), PlayersToTeam.PLAYERS_TO_TEAM, arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.PLAYER_ID, PlayersToTeam.PLAYERS_TO_TEAM.EVENT_ID), true)
+val PLAYERS_TO_TEAM_EVENT_TEAM_IDX: Index = Internal.createIndex(DSL.name("players_to_team_event_team_idx"), PlayersToTeam.PLAYERS_TO_TEAM, arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.EVENT_ID, PlayersToTeam.PLAYERS_TO_TEAM.TEAM_ID), false)
+val PLAYERS_TO_TEAM_PLAYER_ID_IDX: Index = Internal.createIndex(DSL.name("players_to_team_player_id_idx"), PlayersToTeam.PLAYERS_TO_TEAM, arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.PLAYER_ID), false)
+val RIOT_ACCOUNTS_PLAYER_ID_IDX: Index = Internal.createIndex(DSL.name("riot_accounts_player_id_idx"), RiotAccounts.RIOT_ACCOUNTS, arrayOf(RiotAccounts.RIOT_ACCOUNTS.PLAYER_ID), false)
 val SERIES_SCHEDULED_AT_IDX: Index = Internal.createIndex(DSL.name("series_scheduled_at_idx"), Series.SERIES, arrayOf(Series.SERIES.SCHEDULED_AT), false)
 val SESSIONS_USER_ID_IDX: Index = Internal.createIndex(DSL.name("sessions_user_id_idx"), Sessions.SESSIONS, arrayOf(Sessions.SESSIONS.USER_ID), false)
+val TEAM_EVENTS_EVENT_ID_IDX: Index = Internal.createIndex(DSL.name("team_events_event_id_idx"), TeamEvents.TEAM_EVENTS, arrayOf(TeamEvents.TEAM_EVENTS.EVENT_ID), false)
+val TEAM_TO_SERIES_SERIES_ID_IDX: Index = Internal.createIndex(DSL.name("team_to_series_series_id_idx"), TeamToSeries.TEAM_TO_SERIES, arrayOf(TeamToSeries.TEAM_TO_SERIES.SERIES_ID), false)
+val TOURNAMENT_CODES_SERIES_ID_IDX: Index = Internal.createIndex(DSL.name("tournament_codes_series_id_idx"), TournamentCodes.TOURNAMENT_CODES, arrayOf(TournamentCodes.TOURNAMENT_CODES.SERIES_ID), false)
