@@ -34,13 +34,10 @@ class AccountService(
 
         check(!isPuuidTaken(account.puuid)) { "Account already exists." }
 
+        account.playerId?.let { playerRepository.getById(it) ?: throw NoSuchElementException("Player not found") }
+
         // Call Riot API to verify PUUID
         riotAccountGateway.getAccountByPuuid(account.puuid) // throws if anything fails
-
-        // Verify player ID
-        account.playerId?.let { id ->
-            playerRepository.getById(id) // throws if anything fails
-        }
 
         return accountRepository.insert(account) ?: throw DatabaseException("Failed to insert account")
     }

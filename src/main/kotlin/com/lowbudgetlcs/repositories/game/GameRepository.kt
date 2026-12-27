@@ -42,8 +42,6 @@ class GameRepository(
             .fetch()
             .mapNotNull(::rowToGame)
 
-    override fun countBySeries(id: SeriesId): Int = dsl.fetchCount(GAMES, GAMES.SERIES_ID.eq(id.value))
-
     override fun getMissingRiotMatchData(limit: Int): List<Game> =
         selectGames()
             .leftJoin(RIOT_MATCH_DATA)
@@ -103,14 +101,6 @@ class GameRepository(
                 gameId
             }
         return insertedId?.toGameId()?.let(::getById)
-    }
-
-    override fun recordResult(
-        id: GameId,
-        result: GameResult,
-    ): Game? {
-        insertResult(dsl, id.value, result)
-        return getById(id)
     }
 
     private fun insertResult(

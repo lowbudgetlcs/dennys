@@ -3,7 +3,6 @@ package com.lowbudgetlcs.repositories.team
 import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
-import com.lowbudgetlcs.domain.series.models.types.SeriesId
 import com.lowbudgetlcs.domain.team.models.NewTeam
 import com.lowbudgetlcs.domain.team.models.RosterStint
 import com.lowbudgetlcs.domain.team.models.Team
@@ -22,7 +21,6 @@ import org.jooq.storage.tables.references.PLAYERS_TO_TEAM
 import org.jooq.storage.tables.references.RIOT_ACCOUNTS
 import org.jooq.storage.tables.references.TEAMS
 import org.jooq.storage.tables.references.TEAM_EVENTS
-import org.jooq.storage.tables.references.TEAM_TO_SERIES
 
 internal val TEAM_FIELDS = listOf(TEAMS.ID, TEAMS.NAME, TEAMS.LOGO)
 
@@ -52,14 +50,6 @@ class TeamRepository(
                         .and(PLAYERS_TO_TEAM.LEFT_AT.isNull),
                 ),
             ).fetch()
-            .mapNotNull(::rowToTeam)
-
-    override fun getBySeriesId(seriesId: SeriesId): List<Team> =
-        dsl
-            .select(TEAMS.ID, TEAMS.NAME, TEAMS.LOGO)
-            .from(TEAMS.innerJoin(TEAM_TO_SERIES).on(TEAMS.ID.eq(TEAM_TO_SERIES.TEAM_ID)))
-            .where(TEAM_TO_SERIES.SERIES_ID.eq(seriesId.value))
-            .fetch()
             .mapNotNull(::rowToTeam)
 
     override fun getTeamIdsByPuuids(

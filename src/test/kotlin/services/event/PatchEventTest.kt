@@ -196,9 +196,21 @@ class PatchEventTest :
         }
 
         test("patchEvent() throws exception when name is taken") {
-            every { eventRepo.getByName(testEvent.name) } returns testEvent
+            val taken = testEvent.copy(id = 1.toEventId(), name = "Taken".toEventName())
+            every { eventRepo.getById(testEvent.id) } returns testEvent
+            every { eventRepo.getByName(taken.name) } returns taken
             shouldThrow<IllegalStateException> {
-                service.patchEvent(testEvent.id, EventUpdate(name = testEvent.name))
+                service.patchEvent(testEvent.id, EventUpdate(name = taken.name))
             }
+        }
+
+        test("patchEvent() lets an event keep its own name") {
+            val events = mockk<IEventRepository>()
+            val update = EventUpdate(name = testEvent.name)
+            every { events.getById(testEvent.id) } returns testEvent
+            every { events.getByName(testEvent.name) } returns testEvent
+            every { events.update(testEvent, update) } returns testEvent
+
+            EventService(events, mockk(), mockk(), mockk()).patchEvent(testEvent.id, update) shouldBe testEvent
         }
     })

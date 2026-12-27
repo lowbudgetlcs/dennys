@@ -102,7 +102,7 @@ class GameRepositoryTest :
             issueCode(series, "TC4-BUM")
             issueCode(series, "TC4-REPLACEMENT")
 
-            repo.countBySeries(series.id) shouldBe 0
+            repo.getBySeriesId(series.id).size shouldBe 0
 
             val game =
                 repo.insert(
@@ -148,7 +148,11 @@ class GameRepositoryTest :
             val older = repo.insert(NewGame(series.id, null, "NA1_MISSING1".toRiotMatchId(), null)).shouldNotBeNull()
             val stored = repo.insert(NewGame(series.id, null, "NA1_MISSING2".toRiotMatchId(), null)).shouldNotBeNull()
             dataRepo.save(stored.id, empty, empty)
-            val noTimeline = repo.insert(NewGame(series.id, null, "NA1_MISSING3".toRiotMatchId(), null)).shouldNotBeNull()
+            val noTimeline =
+                repo
+                    .insert(
+                        NewGame(series.id, null, "NA1_MISSING3".toRiotMatchId(), null),
+                    ).shouldNotBeNull()
             dataRepo.save(noTimeline.id, empty, null)
             val codeless = repo.insert(NewGame(series.id, null, null, null)).shouldNotBeNull()
             val newer = repo.insert(NewGame(series.id, null, "NA1_MISSING4".toRiotMatchId(), null)).shouldNotBeNull()
@@ -201,7 +205,7 @@ class GameRepositoryTest :
             shouldThrow<IllegalStateException> {
                 repo.insert(NewGame(series.id, code.id, "NA1_AFTERREPORT".toRiotMatchId(), null))
             }
-            repo.countBySeries(series.id) shouldBe 1
+            repo.getBySeriesId(series.id).size shouldBe 1
         }
 
         test("a remake records a second riot game on the same code") {
@@ -210,7 +214,7 @@ class GameRepositoryTest :
             repo.insert(NewGame(series.id, code.id, "NA1_REMAKE1".toRiotMatchId(), null)).shouldNotBeNull()
 
             repo.insert(NewGame(series.id, code.id, "NA1_REMAKE2".toRiotMatchId(), null)).shouldNotBeNull()
-            repo.countBySeries(series.id) shouldBe 2
+            repo.getBySeriesId(series.id).size shouldBe 2
         }
 
         test("the riot match id conflict spans series, not just one") {
@@ -235,18 +239,6 @@ class GameRepositoryTest :
             repo.getById(game.id)?.result?.winningTeamId shouldBe team1.id
         }
 
-        test("recordResult attaches a result to an existing game") {
-            val series = newSeries()
-            val game = repo.insert(NewGame(series.id, null, null, null)).shouldNotBeNull()
-            game.result.shouldBeNull()
-
-            val updated =
-                repo.recordResult(game.id, GameResult(team2.id, team1.id)).shouldNotBeNull()
-
-            updated.result?.winningTeamId shouldBe team2.id
-            updated.number shouldBe game.number
-        }
-
         test("deleting a game leaves a gap rather than a colliding number") {
             val series = newSeries()
             repo.insert(NewGame(series.id, null, null, null)).shouldNotBeNull()
@@ -268,8 +260,8 @@ class GameRepositoryTest :
             repo.insert(NewGame(a.id, null, null, null)).shouldNotBeNull()
             repo.insert(NewGame(b.id, null, null, null)).shouldNotBeNull()
 
-            repo.countBySeries(a.id) shouldBe 2
-            repo.countBySeries(b.id) shouldBe 1
+            repo.getBySeriesId(a.id).size shouldBe 2
+            repo.getBySeriesId(b.id).size shouldBe 1
             repo.getBySeriesId(b.id).single().number shouldBe 1
         }
     })

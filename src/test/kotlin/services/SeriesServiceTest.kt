@@ -131,6 +131,13 @@ class SeriesServiceTest :
             verify(exactly = 0) { seriesRepo.insert(any()) }
         }
 
+        "createSeries fails for a team against itself" {
+            shouldThrow<IllegalArgumentException> {
+                service.createSeries(newSeries.copy(participantIds = team1.id to team1.id))
+            }
+            verify(exactly = 0) { seriesRepo.insert(any()) }
+        }
+
         "getAllTeams returns repo data" {
             val series =
                 listOf(

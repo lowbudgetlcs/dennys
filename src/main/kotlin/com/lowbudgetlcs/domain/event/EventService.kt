@@ -87,7 +87,7 @@ class EventService(
         logger.debug("Patching event '$id'...")
         logger.debug(update.toString())
         val event = getEvent(id)
-        update.name?.let {
+        update.name?.takeIf { it != event.name }?.let {
             check(!isNameTaken(it)) { "Event with name '$it' already exists." }
         }
         val start = update.startDate ?: event.startDate

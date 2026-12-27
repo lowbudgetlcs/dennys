@@ -68,8 +68,9 @@ class EventGroupService(
         logger.debug("Patching event group '$id'...")
         val group =
             eventGroupRepo.getById(id) ?: throw NoSuchElementException("Event group with id '${id.value}' not found.")
-        val name = update.name ?: group.name
-        require(!isNameTaken(name)) { "Event group with name '$name' already exists." }
+        update.name?.takeIf { it != group.name }?.let {
+            require(!isNameTaken(it)) { "Event group with name '$it' already exists." }
+        }
         return eventGroupRepo.update(group.patch(update))
             ?: throw DatabaseException("Failed to patch event group with id '${id.value}.")
     }
