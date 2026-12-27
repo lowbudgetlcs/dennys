@@ -15,6 +15,7 @@ import com.lowbudgetlcs.domain.player.models.toPlayerWithAccounts
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -90,6 +91,18 @@ class PlayerRouteTest :
                 serve(service)
                 createPlayer("""{"name":"ruuffian","discordId":"abc"}""").status shouldBe
                     HttpStatusCode.UnprocessableEntity
+            }
+        }
+
+        "GET /player passes the name filter, or none" {
+            val service = mockk<IPlayerService>()
+            every { service.getAllPlayersWithAccounts("full metal") } returns emptyList()
+            every { service.getAllPlayersWithAccounts(null) } returns listOf(PLAYER.toPlayerWithAccounts(emptyList()))
+
+            testApplication {
+                serve(service)
+                client.get("/player?name=full%20metal").bodyAsText() shouldBe "[]"
+                client.get("/player").bodyAsText() shouldContain "ruuffian"
             }
         }
 

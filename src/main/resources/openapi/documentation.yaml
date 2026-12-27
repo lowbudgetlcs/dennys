@@ -2839,6 +2839,12 @@ paths:
       x-required-scope: players:read
       tags:
         - Players (v1)
+      parameters:
+        - in: query
+          name: name
+          schema:
+            type: string
+          description: Filter players matching this name, ignoring case. Partial completions are allowed.
       responses:
         "200":
           description: List of all players

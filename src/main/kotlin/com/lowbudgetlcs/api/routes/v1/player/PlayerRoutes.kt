@@ -29,8 +29,8 @@ private val logger: Logger = LoggerFactory.getLogger(Application::class.java)
 fun Route.playerRoutesV1(playerService: IPlayerService) {
     route("/player") {
         requireScope(Scope.PLAYERS_READ) {
-            get<PlayerResources> {
-                val players = playerService.getAllPlayersWithAccounts()
+            get<PlayerResources> { route ->
+                val players = playerService.getAllPlayersWithAccounts(route.name)
                 call.respond(players.map { it.toDto() })
             }
 
