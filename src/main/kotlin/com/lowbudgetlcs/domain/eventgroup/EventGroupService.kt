@@ -95,7 +95,10 @@ class EventGroupService(
     ): EventGroupWithEvents {
         logger.info("Removing '$eventId' from event group '$eventGroupId'...")
         val event =
-            eventRepo.getById(eventId) ?: throw NoSuchElementException("Event with id '${eventId.value}' not found.")
+            eventRepo.getById(eventId)?.takeIf { it.eventGroupId == eventGroupId }
+                ?: throw NoSuchElementException(
+                    "Event '${eventId.value}' is not in event group '${eventGroupId.value}'.",
+                )
         eventRepo.update(
             event,
             EventUpdate(eventGroupId = PatchField.Value(null)),

@@ -23,6 +23,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -128,5 +129,28 @@ class EventGroupServiceTest :
             val group = service.createEventGroup(newGroup)
             group.shouldNotBeNull()
             group shouldBe expectedGroup
+        }
+
+        test("removeEvent() refuses an event of another group") {
+            val event =
+                Event(
+                    id = 5.toEventId(),
+                    name = "Elsewhere".toEventName(),
+                    description = "".toEventDescription(),
+                    riotTournamentId = 1.toRiotTournamentId(),
+                    createdAt = Instant.now(),
+                    startDate = Instant.now(),
+                    endDate = Instant.now().plusSeconds(60),
+                    status = EventStatus.ACTIVE,
+                    eventGroupId = 8.toEventGroupId(),
+                    eventStages = setOf(EventStage.REGULAR_SEASON),
+                )
+            val events = mockk<IEventRepository>()
+            every { events.getById(event.id) } returns event
+
+            shouldThrow<NoSuchElementException> {
+                EventGroupService(groupRepo, events, mockk()).removeEvent(9.toEventGroupId(), event.id)
+            }
+            verify(exactly = 0) { events.update(any(), any()) }
         }
     })

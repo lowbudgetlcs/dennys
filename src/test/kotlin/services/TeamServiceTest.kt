@@ -147,7 +147,7 @@ class TeamServiceTest :
             every { teamRepo.getById(team.id) } returns team
             every { teamRepo.isInEvent(team.id, eventId) } returns true
             every { playerRepo.getById(player.id) } returns player
-            every { teamRepo.deletePlayerTeamLink(team.id, eventId, player.id) } returns false
+            every { teamRepo.endPlayerTeamLink(team.id, eventId, player.id) } returns false
 
             shouldThrow<NoSuchElementException> { service.removePlayerFromTeam(player.id, team.id, eventId) }
         }

@@ -37,6 +37,7 @@ class PlayerRepository(
             .from(PLAYERS.innerJoin(PLAYERS_TO_TEAM).on(PLAYERS.ID.eq(PLAYERS_TO_TEAM.PLAYER_ID)))
             .where(PLAYERS_TO_TEAM.TEAM_ID.eq(teamId.value))
             .and(PLAYERS_TO_TEAM.EVENT_ID.eq(eventId.value))
+            .and(PLAYERS_TO_TEAM.LEFT_AT.isNull)
             .fetch()
             .mapNotNull(::rowToPlayer)
 

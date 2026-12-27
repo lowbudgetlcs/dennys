@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.domain.event
 
+import com.lowbudgetlcs.domain.ConflictException
 import com.lowbudgetlcs.domain.event.models.Event
 import com.lowbudgetlcs.domain.event.models.EventQuery
 import com.lowbudgetlcs.domain.event.models.EventUpdate
@@ -120,6 +121,9 @@ class EventService(
     ): EventWithTeams {
         logger.debug("Removing team '$teamId' from event '$eventId'...")
         validateTeam(eventId, teamId)
+        if (seriesRepo.getAllByEventId(eventId).any { teamId in it.participants.toList() }) {
+            throw ConflictException("Team '${teamId.value}' has series in this event.", reason = "TEAM_HAS_SERIES")
+        }
         if (!teamRepo.removeFromEvent(teamId, eventId)) {
             throw NoSuchElementException("Team '${teamId.value}' is not in event '${eventId.value}'.")
         }

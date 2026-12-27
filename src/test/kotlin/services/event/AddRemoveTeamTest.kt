@@ -1,5 +1,6 @@
 package services.events
 
+import com.lowbudgetlcs.domain.ConflictException
 import com.lowbudgetlcs.domain.event.EventService
 import com.lowbudgetlcs.domain.event.models.NewEvent
 import com.lowbudgetlcs.domain.event.models.toEvent
@@ -10,10 +11,14 @@ import com.lowbudgetlcs.domain.event.models.toEventWithTeams
 import com.lowbudgetlcs.domain.event.models.toRiotTournamentId
 import com.lowbudgetlcs.domain.event.models.types.EventStage
 import com.lowbudgetlcs.domain.event.models.types.EventStatus
+import com.lowbudgetlcs.domain.series.models.Series
+import com.lowbudgetlcs.domain.series.models.types.SeriesId
+import com.lowbudgetlcs.domain.series.models.types.SeriesStatus
 import com.lowbudgetlcs.domain.team.models.NewTeam
 import com.lowbudgetlcs.domain.team.models.toTeam
 import com.lowbudgetlcs.domain.team.models.toTeamId
 import com.lowbudgetlcs.domain.team.models.toTeamName
+import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.gateways.riot.tournament.IRiotTournamentGateway
 import com.lowbudgetlcs.repositories.event.IEventRepository
 import com.lowbudgetlcs.repositories.series.ISeriesRepository
@@ -34,7 +39,8 @@ class AddRemoveTeamTest :
         val eventRepo = mockk<IEventRepository>()
         val tournamentGate = mockk<IRiotTournamentGateway>()
         val teamRepo = mockk<ITeamRepository>()
-        val service = EventService(eventRepo, tournamentGate, teamRepo, mockk<ISeriesRepository>())
+        val seriesRepo = mockk<ISeriesRepository>()
+        val service = EventService(eventRepo, tournamentGate, teamRepo, seriesRepo)
         val start = Instant.now()
         val end = Instant.now().plusSeconds(3600L)
         val newEvent =
@@ -72,6 +78,7 @@ class AddRemoveTeamTest :
         test("removeTeam() takes a team out of an event") {
             every { eventRepo.getById(expectedEvent.id) } returns expectedEvent
             every { teamRepo.getById(expectedTeam.id) } returns expectedTeam
+            every { seriesRepo.getAllByEventId(expectedEvent.id) } returns emptyList()
             every { teamRepo.removeFromEvent(expectedTeam.id, expectedEvent.id) } returns true
             every { teamRepo.getByEventId(expectedEvent.id) } returns emptyList()
 
@@ -81,8 +88,31 @@ class AddRemoveTeamTest :
         test("removeTeam() throws if the team is not in the event") {
             every { eventRepo.getById(expectedEvent.id) } returns expectedEvent
             every { teamRepo.getById(expectedTeam.id) } returns expectedTeam
+            every { seriesRepo.getAllByEventId(expectedEvent.id) } returns emptyList()
             every { teamRepo.removeFromEvent(expectedTeam.id, expectedEvent.id) } returns false
 
             shouldThrow<NoSuchElementException> { service.removeTeam(expectedEvent.id, expectedTeam.id) }
+        }
+
+        test("removeTeam() refuses a team that has series in the event") {
+            val series =
+                Series(
+                    id = SeriesId(1),
+                    eventId = expectedEvent.id,
+                    eventStage = EventStage.REGULAR_SEASON,
+                    totalGames = 3,
+                    participants = TeamId(99) to expectedTeam.id,
+                    result = null,
+                    status = SeriesStatus.NOT_STARTED,
+                )
+            val teams = mockk<ITeamRepository>()
+            every { eventRepo.getById(expectedEvent.id) } returns expectedEvent
+            every { teams.getById(expectedTeam.id) } returns expectedTeam
+            every { seriesRepo.getAllByEventId(expectedEvent.id) } returns listOf(series)
+
+            shouldThrow<ConflictException> {
+                EventService(eventRepo, tournamentGate, teams, seriesRepo).removeTeam(expectedEvent.id, expectedTeam.id)
+            }.reason shouldBe "TEAM_HAS_SERIES"
+            verify(exactly = 0) { teams.removeFromEvent(any(), any()) }
         }
     })

@@ -8,6 +8,7 @@ import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.TeamQuery
 import com.lowbudgetlcs.domain.team.models.TeamUpdate
 import com.lowbudgetlcs.domain.team.models.TeamWithPlayers
+import com.lowbudgetlcs.domain.team.models.checkCanJoin
 import com.lowbudgetlcs.domain.team.models.filterByString
 import com.lowbudgetlcs.domain.team.models.toTeamWithPlayers
 import com.lowbudgetlcs.domain.team.models.types.TeamId
@@ -49,10 +50,9 @@ class TeamService(
         eventId: EventId,
     ): TeamWithPlayers {
         logger.debug("Adding player '$playerId' to team '$teamId'...")
-        // TODO: Is this addition legal?
         getTeamInEvent(teamId, eventId)
         getPlayer(playerId)
-        teamRepository.insertPlayerTeamLink(teamId, eventId, playerId)
+        teamRepository.insertPlayerTeamLink(teamId, eventId, playerId) { it.checkCanJoin(teamId, eventId) }
         return getTeamWithPlayers(teamId, eventId)
     }
 
@@ -64,7 +64,7 @@ class TeamService(
         logger.debug("Removing player '$playerId' from team '$teamId'...")
         getTeamInEvent(teamId, eventId)
         getPlayer(playerId)
-        if (!teamRepository.deletePlayerTeamLink(teamId, eventId, playerId)) {
+        if (!teamRepository.endPlayerTeamLink(teamId, eventId, playerId)) {
             throw NoSuchElementException(
                 "Player '${playerId.value}' is not on this team's roster in event '${eventId.value}'.",
             )

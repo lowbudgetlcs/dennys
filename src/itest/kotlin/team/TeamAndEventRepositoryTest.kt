@@ -78,22 +78,22 @@ class TeamAndEventRepositoryTest :
         }
 
         "each event has its own roster" {
-            teamRepo.insertPlayerTeamLink(team.id, season1.id, player.id)
+            teamRepo.insertPlayerTeamLink(team.id, season1.id, player.id) {}
             playerRepo.getRoster(team.id, season1.id) shouldBe listOf(player)
             playerRepo.getRoster(team.id, season2.id).shouldBeEmpty()
 
-            teamRepo.insertPlayerTeamLink(team.id, season2.id, player.id)
+            teamRepo.insertPlayerTeamLink(team.id, season2.id, player.id) {}
             teamRepo.getByPlayerId(player.id) shouldBe listOf(team)
 
-            teamRepo.deletePlayerTeamLink(team.id, season2.id, player.id) shouldBe true
-            teamRepo.deletePlayerTeamLink(team.id, season2.id, player.id) shouldBe false
+            teamRepo.endPlayerTeamLink(team.id, season2.id, player.id) shouldBe true
+            teamRepo.endPlayerTeamLink(team.id, season2.id, player.id) shouldBe false
             playerRepo.getRoster(team.id, season1.id) shouldBe listOf(player)
         }
 
         "a player cannot join the roster of a team that is not in the event" {
             val outsiders = teamRepo.insert(NewTeam("Outsiders".toTeamName()))!!
             shouldThrow<DataAccessException> {
-                teamRepo.insertPlayerTeamLink(outsiders.id, season1.id, player.id)
+                teamRepo.insertPlayerTeamLink(outsiders.id, season1.id, player.id) {}
             }
         }
 

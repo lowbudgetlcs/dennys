@@ -5,6 +5,7 @@ import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.series.models.types.SeriesId
 import com.lowbudgetlcs.domain.team.models.NewTeam
+import com.lowbudgetlcs.domain.team.models.RosterStint
 import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.TeamUpdate
 import com.lowbudgetlcs.domain.team.models.types.TeamId
@@ -25,7 +26,11 @@ interface ITeamRepository {
 
     fun getByName(name: TeamName): Team?
 
-    fun getTeamIdsByPuuids(puuids: List<Puuid>): List<TeamId>
+    /** The teams these accounts' players were rostered on in an event, including players who have since left. */
+    fun getTeamIdsByPuuids(
+        puuids: List<Puuid>,
+        eventId: EventId,
+    ): List<TeamId>
 
     fun update(
         team: Team,
@@ -49,14 +54,19 @@ interface ITeamRepository {
         eventId: EventId,
     ): Boolean
 
+    /**
+     * Puts a player on a team's roster. [check] gets the player's stints in the event's season, oldest first, and
+     * throws to refuse; the player stays locked until the insert, so two simultaneous adds can't both pass.
+     */
     fun insertPlayerTeamLink(
         teamId: TeamId,
         eventId: EventId,
         playerId: PlayerId,
+        check: (List<RosterStint>) -> Unit,
     )
 
-    /** @return false if the player wasn't on the roster. */
-    fun deletePlayerTeamLink(
+    /** Ends the player's active stint, keeping it as history. @return false if they weren't on the roster. */
+    fun endPlayerTeamLink(
         teamId: TeamId,
         eventId: EventId,
         playerId: PlayerId,
