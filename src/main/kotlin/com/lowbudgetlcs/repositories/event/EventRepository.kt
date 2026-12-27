@@ -19,6 +19,20 @@ import org.jooq.DSLContext
 import org.jooq.Record
 import org.jooq.storage.tables.references.EVENTS
 
+internal val EVENT_FIELDS =
+    listOf(
+        EVENTS.ID,
+        EVENTS.NAME,
+        EVENTS.DESCRIPTION,
+        EVENTS.RIOT_TOURNAMENT_ID,
+        EVENTS.CREATED_AT,
+        EVENTS.START_DATE,
+        EVENTS.END_DATE,
+        EVENTS.STATUS,
+        EVENTS.EVENT_GROUP_ID,
+        EVENTS.STAGES,
+    )
+
 class EventRepository(
     private val dsl: DSLContext,
 ) : IEventRepository {
@@ -77,47 +91,37 @@ class EventRepository(
 
     private fun selectEvents() =
         dsl
-            .select(
-                EVENTS.ID,
-                EVENTS.NAME,
-                EVENTS.DESCRIPTION,
-                EVENTS.RIOT_TOURNAMENT_ID,
-                EVENTS.CREATED_AT,
-                EVENTS.START_DATE,
-                EVENTS.END_DATE,
-                EVENTS.STATUS,
-                EVENTS.EVENT_GROUP_ID,
-                EVENTS.STAGES,
-            ).from(EVENTS)
+            .select(EVENT_FIELDS)
+            .from(EVENTS)
+}
 
-    fun rowToEvent(row: Record): Event? {
-        val eventId = row[EVENTS.ID]?.toEventId() ?: return null
-        val name = row[EVENTS.NAME] ?: return null
-        val description = row[EVENTS.DESCRIPTION] ?: return null
-        val tournamentId = row[EVENTS.RIOT_TOURNAMENT_ID]?.toRiotTournamentId() ?: return null
-        val createdAt = row[EVENTS.CREATED_AT] ?: return null
-        val startDate = row[EVENTS.START_DATE] ?: return null
-        val endDate = row[EVENTS.END_DATE] ?: return null
-        val status = row[EVENTS.STATUS]?.let { EventStatus.valueOf(it) } ?: return null
-        val eventGroupId = row[EVENTS.EVENT_GROUP_ID]?.toEventGroupId()
-        val eventStages =
-            row[EVENTS.STAGES]
-                ?.filterNotNull()
-                ?.mapNotNull { stageName ->
-                    runCatching { EventStage.valueOf(stageName) }.getOrNull()
-                }?.toSet()
-                ?: emptySet()
-        return Event(
-            id = eventId,
-            name = name.toEventName(),
-            description = description.toEventDescription(),
-            riotTournamentId = tournamentId,
-            createdAt = createdAt,
-            startDate = startDate,
-            endDate = endDate,
-            eventGroupId = eventGroupId,
-            status = status,
-            eventStages = eventStages,
-        )
-    }
+internal fun rowToEvent(row: Record): Event? {
+    val eventId = row[EVENTS.ID]?.toEventId() ?: return null
+    val name = row[EVENTS.NAME] ?: return null
+    val description = row[EVENTS.DESCRIPTION] ?: return null
+    val tournamentId = row[EVENTS.RIOT_TOURNAMENT_ID]?.toRiotTournamentId() ?: return null
+    val createdAt = row[EVENTS.CREATED_AT] ?: return null
+    val startDate = row[EVENTS.START_DATE] ?: return null
+    val endDate = row[EVENTS.END_DATE] ?: return null
+    val status = row[EVENTS.STATUS]?.let { EventStatus.valueOf(it) } ?: return null
+    val eventGroupId = row[EVENTS.EVENT_GROUP_ID]?.toEventGroupId()
+    val eventStages =
+        row[EVENTS.STAGES]
+            ?.filterNotNull()
+            ?.mapNotNull { stageName ->
+                runCatching { EventStage.valueOf(stageName) }.getOrNull()
+            }?.toSet()
+            ?: emptySet()
+    return Event(
+        id = eventId,
+        name = name.toEventName(),
+        description = description.toEventDescription(),
+        riotTournamentId = tournamentId,
+        createdAt = createdAt,
+        startDate = startDate,
+        endDate = endDate,
+        eventGroupId = eventGroupId,
+        status = status,
+        eventStages = eventStages,
+    )
 }

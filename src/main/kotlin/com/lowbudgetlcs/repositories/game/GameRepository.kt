@@ -17,6 +17,19 @@ import org.jooq.storage.tables.references.GAMES
 import org.jooq.storage.tables.references.GAME_RESULTS
 import org.jooq.storage.tables.references.RIOT_MATCH_DATA
 
+/** Needs GAME_RESULTS joined. */
+internal val GAME_FIELDS =
+    listOf(
+        GAMES.ID,
+        GAMES.SERIES_ID,
+        GAMES.TOURNAMENT_CODE_ID,
+        GAMES.RIOT_MATCH_ID,
+        GAMES.NUMBER,
+        GAMES.CREATED_AT,
+        GAME_RESULTS.WINNER_TEAM_ID,
+        GAME_RESULTS.LOSER_TEAM_ID,
+    )
+
 class GameRepository(
     private val dsl: DSLContext,
 ) : IGameRepository {
@@ -115,35 +128,27 @@ class GameRepository(
 
     private fun selectGames() =
         dsl
-            .select(
-                GAMES.ID,
-                GAMES.SERIES_ID,
-                GAMES.TOURNAMENT_CODE_ID,
-                GAMES.RIOT_MATCH_ID,
-                GAMES.NUMBER,
-                GAMES.CREATED_AT,
-                GAME_RESULTS.WINNER_TEAM_ID,
-                GAME_RESULTS.LOSER_TEAM_ID,
-            ).from(GAMES)
+            .select(GAME_FIELDS)
+            .from(GAMES)
             .leftJoin(GAME_RESULTS)
             .on(GAMES.ID.eq(GAME_RESULTS.GAME_ID))
+}
 
-    private fun rowToGame(row: Record): Game? {
-        val id = row[GAMES.ID]?.toGameId() ?: return null
-        val seriesId = row[GAMES.SERIES_ID]?.toSeriesId() ?: return null
-        val number = row[GAMES.NUMBER] ?: return null
-        val createdAt = row[GAMES.CREATED_AT] ?: return null
-        val winner = row[GAME_RESULTS.WINNER_TEAM_ID]?.toTeamId()
-        val loser = row[GAME_RESULTS.LOSER_TEAM_ID]?.toTeamId()
+internal fun rowToGame(row: Record): Game? {
+    val id = row[GAMES.ID]?.toGameId() ?: return null
+    val seriesId = row[GAMES.SERIES_ID]?.toSeriesId() ?: return null
+    val number = row[GAMES.NUMBER] ?: return null
+    val createdAt = row[GAMES.CREATED_AT] ?: return null
+    val winner = row[GAME_RESULTS.WINNER_TEAM_ID]?.toTeamId()
+    val loser = row[GAME_RESULTS.LOSER_TEAM_ID]?.toTeamId()
 
-        return Game(
-            id = id,
-            seriesId = seriesId,
-            tournamentCodeId = row[GAMES.TOURNAMENT_CODE_ID]?.toTournamentCodeId(),
-            riotMatchId = row[GAMES.RIOT_MATCH_ID]?.toRiotMatchId(),
-            number = number,
-            createdAt = createdAt,
-            result = if (winner != null && loser != null) GameResult(winner, loser) else null,
-        )
-    }
+    return Game(
+        id = id,
+        seriesId = seriesId,
+        tournamentCodeId = row[GAMES.TOURNAMENT_CODE_ID]?.toTournamentCodeId(),
+        riotMatchId = row[GAMES.RIOT_MATCH_ID]?.toRiotMatchId(),
+        number = number,
+        createdAt = createdAt,
+        result = if (winner != null && loser != null) GameResult(winner, loser) else null,
+    )
 }

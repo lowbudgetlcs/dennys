@@ -10,6 +10,8 @@ import com.lowbudgetlcs.repositories.eventgroup.EventGroupRepository
 import com.lowbudgetlcs.repositories.eventgroup.IEventGroupRepository
 import com.lowbudgetlcs.repositories.game.GameRepository
 import com.lowbudgetlcs.repositories.game.IGameRepository
+import com.lowbudgetlcs.repositories.history.HistoryRepository
+import com.lowbudgetlcs.repositories.history.IHistoryRepository
 import com.lowbudgetlcs.repositories.player.IPlayerRepository
 import com.lowbudgetlcs.repositories.player.PlayerRepository
 import com.lowbudgetlcs.repositories.riotmatchdata.IRiotMatchDataRepository
@@ -40,6 +42,7 @@ val repositoryModule =
         single<ITeamRepository> { TeamRepository(get()) }
         single<IEventRepository> { EventRepository(get()) }
         single<IEventGroupRepository> { EventGroupRepository(get()) }
+        single<IHistoryRepository> { HistoryRepository(get()) }
         single<IPlayerRepository> { PlayerRepository(get()) }
         single<ISeriesRepository> { SeriesRepository(get()) }
         single<IAccountRepository> { AccountRepository(get()) }

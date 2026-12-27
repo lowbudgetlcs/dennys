@@ -2732,6 +2732,45 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+  /api/v1/team/{teamId}/history:
+    get:
+      summary: Get a team's history across events
+      description: |
+        Requires: `teams:read`
+
+        One entry per event the team entered, with everyone ever on its roster
+        and all its series. `joinedAt` and `leftAt` are null on the entry.
+      operationId: getTeamHistory
+      x-required-scope: teams:read
+      tags:
+        - Teams (v1)
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The team's history, newest event first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HistoryEntryDto"
+        "404":
+          description: Team not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/v1/team/{teamId}/players:
     get:
       summary: Get a team with its roster in one event
@@ -3084,6 +3123,47 @@ paths:
           description: Player not found
         default:
           description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/player/{playerId}/history:
+    get:
+      summary: Get a player's history across teams and events
+      description: |
+        Requires: `players:read`
+
+        One entry per stint on a roster, so a mid-season move shows both teams.
+        `series` holds only series the player played in, and `games` only their
+        games. Where Riot match data is missing, they are credited with the
+        team's games recorded between `joinedAt` and `leftAt`.
+      operationId: getPlayerHistory
+      x-required-scope: players:read
+      tags:
+        - Players (v1)
+      parameters:
+        - name: playerId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The player's history, newest event first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HistoryEntryDto"
+        "404":
+          description: Player not found
           content:
             application/json:
               schema:
@@ -5040,6 +5120,126 @@ components:
           nullable: true
           description: When the latest game result was recorded.
           example: "2026-10-14T00:41:30Z"
+
+    HistoryEntryDto:
+      type: object
+      required:
+        - eventGroup
+        - event
+        - team
+        - joinedAt
+        - leftAt
+        - roster
+        - series
+      properties:
+        eventGroup:
+          type: object
+          nullable: true
+          description: The season. Null when the event isn't in an event group.
+          allOf:
+            - $ref: "#/components/schemas/EventGroupDto"
+        event:
+          $ref: "#/components/schemas/EventDto"
+        team:
+          $ref: "#/components/schemas/TeamDto"
+        joinedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            When the player joined the team. Null in a team's history, and for a
+            player who played without being on the roster.
+          example: "2026-08-11T00:00:00Z"
+        leftAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the player left the team. Null while they are on the roster.
+          example: "2026-10-02T18:30:00Z"
+        roster:
+          type: array
+          description: Everyone ever on the team in this event, once per stint.
+          items:
+            $ref: "#/components/schemas/RosterMemberDto"
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/HistorySeriesDto"
+
+    RosterMemberDto:
+      type: object
+      required:
+        - id
+        - name
+        - joinedAt
+        - leftAt
+      properties:
+        id:
+          type: integer
+          example: 371
+        name:
+          type: string
+          example: Sonicskater
+        joinedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null for a player who played without being on the roster.
+          example: "2026-08-11T00:00:00Z"
+        leftAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null while the player is on the roster.
+          example: null
+
+    HistorySeriesDto:
+      type: object
+      required:
+        - id
+        - teamIds
+        - totalGames
+        - eventStage
+        - status
+        - winnerTeamId
+        - doubleLoss
+        - scheduledAt
+        - games
+      properties:
+        id:
+          type: integer
+          example: 42
+        teamIds:
+          type: array
+          items:
+            type: integer
+          example: [ 7, 12 ]
+        totalGames:
+          type: integer
+          example: 3
+        eventStage:
+          $ref: "#/components/schemas/EventStage"
+        status:
+          $ref: "#/components/schemas/SeriesStatus"
+        winnerTeamId:
+          type: integer
+          nullable: true
+          description: The winner, when a result is recorded. Null on a double loss.
+          example: 7
+        doubleLoss:
+          type: boolean
+          description: A loss for both teams with no winner (rulebook §5.5.2).
+          example: false
+        scheduledAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the series is scheduled to be played, in UTC.
+          example: "2026-10-14T00:00:00Z"
+        games:
+          type: array
+          items:
+            $ref: "#/components/schemas/GameDto"
 
     ScheduleSeriesDto:
       type: object

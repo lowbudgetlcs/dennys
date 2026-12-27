@@ -15,6 +15,7 @@ import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.auth.models.Scope
 import com.lowbudgetlcs.domain.event.IEventService
 import com.lowbudgetlcs.domain.eventgroup.IEventGroupService
+import com.lowbudgetlcs.domain.history.IHistoryService
 import com.lowbudgetlcs.domain.player.IPlayerService
 import com.lowbudgetlcs.domain.series.ISeriesService
 import com.lowbudgetlcs.domain.stats.IStatsService
@@ -92,6 +93,7 @@ class ScopeRouteTest :
                             single<IEventService> { mockk() }
                             single<ITeamService> { mockk() }
                             single<IPlayerService> { mockk() }
+                            single<IHistoryService> { mockk() }
                             single<IAccountService> { mockk() }
                             single<ISeriesService> { mockk() }
                             single<IEventGroupService> { mockk() }

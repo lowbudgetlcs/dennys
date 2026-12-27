@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.api.routes.v1.player
 
+import com.lowbudgetlcs.api.dto.history.toDto
 import com.lowbudgetlcs.api.dto.players.AccountLinkRequestDto
 import com.lowbudgetlcs.api.dto.players.NewPlayerDto
 import com.lowbudgetlcs.api.dto.players.PatchPlayerDto
@@ -9,6 +10,7 @@ import com.lowbudgetlcs.api.dto.players.toPlayerUpdate
 import com.lowbudgetlcs.api.requireScope
 import com.lowbudgetlcs.domain.account.models.toAccountId
 import com.lowbudgetlcs.domain.auth.models.Scope
+import com.lowbudgetlcs.domain.history.IHistoryService
 import com.lowbudgetlcs.domain.player.IPlayerService
 import com.lowbudgetlcs.domain.player.models.toPlayerId
 import io.ktor.http.HttpStatusCode
@@ -26,7 +28,10 @@ import org.slf4j.LoggerFactory
 
 private val logger: Logger = LoggerFactory.getLogger(Application::class.java)
 
-fun Route.playerRoutesV1(playerService: IPlayerService) {
+fun Route.playerRoutesV1(
+    playerService: IPlayerService,
+    historyService: IHistoryService,
+) {
     route("/player") {
         requireScope(Scope.PLAYERS_READ) {
             get<PlayerResources> { route ->
@@ -42,6 +47,10 @@ fun Route.playerRoutesV1(playerService: IPlayerService) {
             get<PlayerResources.ByIdTeams> { route ->
                 val player = playerService.getPlayerWithTeams(route.playerId.toPlayerId())
                 call.respond(player.toDto())
+            }
+
+            get<PlayerResources.ByIdHistory> { route ->
+                call.respond(historyService.getPlayerHistory(route.playerId.toPlayerId()).map { it.toDto() })
             }
         }
         requireScope(Scope.PLAYERS_WRITE) {

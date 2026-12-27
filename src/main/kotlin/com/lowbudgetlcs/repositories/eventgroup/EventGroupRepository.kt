@@ -50,14 +50,14 @@ class EventGroupRepository(
                 EVENT_GROUPS.ID,
                 EVENT_GROUPS.NAME,
             ).from(EVENT_GROUPS)
+}
 
-    private fun rowToEventGroup(row: Record): EventGroup? {
-        val id = row[EVENT_GROUPS.ID]?.toEventGroupId() ?: return null
-        val name = row[EVENT_GROUPS.NAME] ?: return null
+internal fun rowToEventGroup(row: Record): EventGroup? {
+    val id = row[EVENT_GROUPS.ID]?.toEventGroupId() ?: return null
+    val name = row[EVENT_GROUPS.NAME] ?: return null
 
-        return EventGroup(
-            id = id,
-            name = name.toEventGroupName(),
-        )
-    }
+    return EventGroup(
+        id = id,
+        name = name.toEventGroupName(),
+    )
 }

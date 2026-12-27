@@ -24,6 +24,8 @@ import org.jooq.storage.tables.references.TEAMS
 import org.jooq.storage.tables.references.TEAM_EVENTS
 import org.jooq.storage.tables.references.TEAM_TO_SERIES
 
+internal val TEAM_FIELDS = listOf(TEAMS.ID, TEAMS.NAME, TEAMS.LOGO)
+
 class TeamRepository(
     private val dsl: DSLContext,
 ) : ITeamRepository {
@@ -198,17 +200,17 @@ class TeamRepository(
             .fetch { RosterStint(TeamId(it.value1()!!), EventId(it.value2()!!), active = it.value3() == null) }
     }
 
-    private fun selectTeams() = dsl.select(TEAMS.ID, TEAMS.NAME, TEAMS.LOGO).from(TEAMS)
+    private fun selectTeams() = dsl.select(TEAM_FIELDS).from(TEAMS)
+}
 
-    private fun rowToTeam(row: Record): Team? {
-        val teamId = row[TEAMS.ID]?.toTeamId() ?: return null
-        val name = row[TEAMS.NAME]?.toTeamName() ?: return null
-        val logo = row[TEAMS.LOGO]
+internal fun rowToTeam(row: Record): Team? {
+    val teamId = row[TEAMS.ID]?.toTeamId() ?: return null
+    val name = row[TEAMS.NAME]?.toTeamName() ?: return null
+    val logo = row[TEAMS.LOGO]
 
-        return Team(
-            id = teamId,
-            name = name,
-            logo = logo,
-        )
-    }
+    return Team(
+        id = teamId,
+        name = name,
+        logo = logo,
+    )
 }

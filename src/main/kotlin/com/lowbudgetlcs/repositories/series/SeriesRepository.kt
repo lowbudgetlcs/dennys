@@ -34,6 +34,27 @@ import org.jooq.storage.tables.references.TEAM_TO_SERIES
 import org.jooq.storage.tables.references.TOURNAMENT_CODES
 import java.time.Instant
 
+// Typed multiset to select all teams associated with a series.
+private val participants =
+    multiset(
+        select(TEAM_TO_SERIES.TEAM_ID).from(TEAM_TO_SERIES).where(TEAM_TO_SERIES.SERIES_ID.eq(SERIES.ID)),
+    ).`as`("participants")
+
+/** Needs SERIES_RESULTS joined. */
+internal val SERIES_FIELDS =
+    listOf(
+        SERIES.ID,
+        SERIES.TOTAL_GAMES,
+        SERIES.EVENT_ID,
+        SERIES.STAGE,
+        SERIES.STATUS,
+        SERIES.SCHEDULED_AT,
+        participants,
+        SERIES_RESULTS.SERIES_ID,
+        SERIES_RESULTS.WINNER_TEAM_ID,
+        SERIES_RESULTS.LOSER_TEAM_ID,
+    )
+
 class SeriesRepository(
     private val dsl: DSLContext,
 ) : ISeriesRepository {
@@ -202,56 +223,38 @@ class SeriesRepository(
             }
         }
 
-    // Typed multiset to select all teams associated with a series.
-    val participants by lazy {
-        multiset(
-            select(TEAM_TO_SERIES.TEAM_ID).from(TEAM_TO_SERIES).where(TEAM_TO_SERIES.SERIES_ID.eq(SERIES.ID)),
-        ).`as`("participants")
-    }
-
     private fun selectSeries(vararg extra: SelectField<*>) =
         dsl
-            .select(
-                *extra,
-                SERIES.ID,
-                SERIES.TOTAL_GAMES,
-                SERIES.EVENT_ID,
-                SERIES.STAGE,
-                SERIES.STATUS,
-                SERIES.SCHEDULED_AT,
-                participants,
-                SERIES_RESULTS.SERIES_ID,
-                SERIES_RESULTS.WINNER_TEAM_ID,
-                SERIES_RESULTS.LOSER_TEAM_ID,
-            ).from(SERIES)
+            .select(SERIES_FIELDS + extra)
+            .from(SERIES)
             .leftJoin(SERIES_RESULTS)
             .on(SERIES.ID.eq(SERIES_RESULTS.SERIES_ID))
+}
 
-    private fun rowToSeries(row: Record): Series? {
-        // NOT NULL data
-        val seriesId = row[SERIES.ID]?.toSeriesId() ?: return null
-        val eventId = row[SERIES.EVENT_ID]?.toEventId() ?: return null
-        val eventStage = row[SERIES.STAGE]?.let { EventStage.valueOf(it) } ?: return null
-        val totalGames = row[SERIES.TOTAL_GAMES] ?: return null
-        val status = row[SERIES.STATUS]?.let { SeriesStatus.valueOf(it) } ?: return null
-        val p = row[participants].mapNotNull { it.value1()?.toTeamId() }
-        val participants = Pair(p[0], p[1])
-        // potentially null data
-        val winner = row[SERIES_RESULTS.WINNER_TEAM_ID]?.toTeamId()
-        val loser = row[SERIES_RESULTS.LOSER_TEAM_ID]?.toTeamId()
+internal fun rowToSeries(row: Record): Series? {
+    // NOT NULL data
+    val seriesId = row[SERIES.ID]?.toSeriesId() ?: return null
+    val eventId = row[SERIES.EVENT_ID]?.toEventId() ?: return null
+    val eventStage = row[SERIES.STAGE]?.let { EventStage.valueOf(it) } ?: return null
+    val totalGames = row[SERIES.TOTAL_GAMES] ?: return null
+    val status = row[SERIES.STATUS]?.let { SeriesStatus.valueOf(it) } ?: return null
+    val p = row[participants].mapNotNull { it.value1()?.toTeamId() }
+    val participants = Pair(p[0], p[1])
+    // potentially null data
+    val winner = row[SERIES_RESULTS.WINNER_TEAM_ID]?.toTeamId()
+    val loser = row[SERIES_RESULTS.LOSER_TEAM_ID]?.toTeamId()
 
-        val s =
-            Series(
-                id = seriesId,
-                eventId = eventId,
-                eventStage = eventStage,
-                totalGames = totalGames,
-                participants = participants,
-                result = if (winner != null && loser != null) SeriesResult(winner, loser) else null,
-                status = status,
-                doubleLoss = row[SERIES_RESULTS.SERIES_ID] != null && winner == null,
-                scheduledAt = row[SERIES.SCHEDULED_AT],
-            )
-        return s
-    }
+    val s =
+        Series(
+            id = seriesId,
+            eventId = eventId,
+            eventStage = eventStage,
+            totalGames = totalGames,
+            participants = participants,
+            result = if (winner != null && loser != null) SeriesResult(winner, loser) else null,
+            status = status,
+            doubleLoss = row[SERIES_RESULTS.SERIES_ID] != null && winner == null,
+            scheduledAt = row[SERIES.SCHEDULED_AT],
+        )
+    return s
 }

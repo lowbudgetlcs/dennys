@@ -11,6 +11,8 @@ import com.lowbudgetlcs.domain.event.EventService
 import com.lowbudgetlcs.domain.event.IEventService
 import com.lowbudgetlcs.domain.eventgroup.EventGroupService
 import com.lowbudgetlcs.domain.eventgroup.IEventGroupService
+import com.lowbudgetlcs.domain.history.HistoryService
+import com.lowbudgetlcs.domain.history.IHistoryService
 import com.lowbudgetlcs.domain.player.IPlayerService
 import com.lowbudgetlcs.domain.player.PlayerService
 import com.lowbudgetlcs.domain.series.ISeriesService
@@ -32,6 +34,7 @@ val serviceModule =
         single<IEventService> { EventService(get(), get(), get(), get()) }
         single<IEventGroupService> { EventGroupService(get(), get(), get()) }
         single<IPlayerService> { PlayerService(get(), get(), get()) }
+        single<IHistoryService> { HistoryService(get(), get(), get()) }
         single { LiveEvents() }
         single<ISeriesService> { SeriesService(get(), get(), get(), get(), get(), get(), liveEvents = get()) }
         single<IRiotMatchIngestService> { RiotMatchIngestService(get(), get(), get(), get()) }
