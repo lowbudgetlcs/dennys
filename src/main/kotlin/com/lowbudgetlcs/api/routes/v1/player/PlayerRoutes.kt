@@ -13,6 +13,7 @@ import com.lowbudgetlcs.domain.auth.models.Scope
 import com.lowbudgetlcs.domain.history.IHistoryService
 import com.lowbudgetlcs.domain.player.IPlayerService
 import com.lowbudgetlcs.domain.player.models.toPlayerId
+import com.lowbudgetlcs.domain.player.models.toPlayerWithAccounts
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.request.receive
@@ -58,7 +59,7 @@ fun Route.playerRoutesV1(
                 val dto = call.receive<NewPlayerDto>()
                 logger.debug(dto.toString())
                 val created = playerService.createPlayer(dto.toNewPlayer())
-                call.respond(HttpStatusCode.Created, created.toDto())
+                call.respond(HttpStatusCode.Created, created.toPlayerWithAccounts(emptyList()).toDto())
             }
             patch<PlayerResources.ById> { route ->
                 val dto = call.receive<PatchPlayerDto>()

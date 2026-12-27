@@ -56,7 +56,7 @@ class RosterRulesTest :
         val events = EventRepository(dsl)
         val teams = TeamRepository(dsl)
         val players = PlayerRepository(dsl)
-        val service = TeamService(teams, players)
+        val service = TeamService(teams, players, AccountRepository(dsl))
         var division = EventId(0)
         var otherDivision = EventId(0)
         var nextSeason = EventId(0)

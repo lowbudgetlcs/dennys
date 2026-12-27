@@ -2,8 +2,11 @@ package routes
 
 import com.lowbudgetlcs.api.routes.v1.team.teamRoutesV1
 import com.lowbudgetlcs.api.setupStatusPages
+import com.lowbudgetlcs.domain.account.models.Account
+import com.lowbudgetlcs.domain.account.models.types.AccountId
+import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.domain.event.models.types.EventId
-import com.lowbudgetlcs.domain.player.models.Player
+import com.lowbudgetlcs.domain.player.models.PlayerWithAccounts
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.player.models.types.PlayerName
 import com.lowbudgetlcs.domain.team.ITeamService
@@ -32,7 +35,8 @@ import io.mockk.verify
 
 private val TEAM = TeamId(45)
 private val EVENT = EventId(29)
-private val PLAYER = Player(PlayerId(7), PlayerName("ruuffian"))
+private val ACCOUNT = Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7))
+private val PLAYER = PlayerWithAccounts(PlayerId(7), PlayerName("ruuffian"), null, listOf(ACCOUNT))
 private val ROSTER = TeamWithPlayers(TEAM, TeamName("Tree Gang"), null, EVENT, listOf(PLAYER))
 
 private fun ApplicationTestBuilder.serve(service: ITeamService) {
@@ -60,7 +64,9 @@ class TeamRosterRouteTest :
 
             testApplication {
                 serve(service)
-                client.get("/team/45/players?eventId=29").bodyAsText() shouldContain "\"eventId\":29"
+                val roster = client.get("/team/45/players?eventId=29").bodyAsText()
+                roster shouldContain "\"eventId\":29"
+                roster shouldContain "\"riotPuuid\":\"${ACCOUNT.puuid.value}\""
                 addPlayer("""{"playerId":7,"eventId":29}""").status shouldBe HttpStatusCode.OK
                 client.delete("/team/45/players/7?eventId=29").bodyAsText() shouldContain "\"players\":[]"
             }

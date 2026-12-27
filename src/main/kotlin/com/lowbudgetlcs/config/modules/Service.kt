@@ -30,7 +30,7 @@ import org.koin.dsl.module
 
 val serviceModule =
     module {
-        single<ITeamService> { TeamService(get(), get()) }
+        single<ITeamService> { TeamService(get(), get(), get()) }
         single<IEventService> { EventService(get(), get(), get(), get()) }
         single<IEventGroupService> { EventGroupService(get(), get(), get()) }
         single<IPlayerService> { PlayerService(get(), get(), get()) }

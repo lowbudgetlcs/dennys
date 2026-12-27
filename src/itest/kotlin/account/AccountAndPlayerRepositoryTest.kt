@@ -113,4 +113,10 @@ class AccountAndPlayerRepositoryTest :
         "getByPlayerId returns empty for a player with no accounts." {
             accountRepo.getByPlayerId((-1).toPlayerId()).shouldBeEmpty()
         }
+
+        "getByPlayerIds returns the accounts of every given player, and none for no players." {
+            accountRepo.getByPlayerIds(listOf(player.id, player2.id)).map { it.playerId }.toSet() shouldBe
+                setOf(player.id, player2.id)
+            accountRepo.getByPlayerIds(emptyList()).shouldBeEmpty()
+        }
     })
