@@ -59,6 +59,7 @@ val GAME_RESULTS_PKEY: UniqueKey<GameResultsRecord> = Internal.createUniqueKey(G
 val GAMES_PKEY: UniqueKey<GamesRecord> = Internal.createUniqueKey(Games.GAMES, DSL.name("games_pkey"), arrayOf(Games.GAMES.ID), true)
 val GAMES_RIOT_MATCH_ID_KEY: UniqueKey<GamesRecord> = Internal.createUniqueKey(Games.GAMES, DSL.name("games_riot_match_id_key"), arrayOf(Games.GAMES.RIOT_MATCH_ID), true)
 val GAMES_SERIES_NUMBER_UNIQUE: UniqueKey<GamesRecord> = Internal.createUniqueKey(Games.GAMES, DSL.name("games_series_number_unique"), arrayOf(Games.GAMES.SERIES_ID, Games.GAMES.NUMBER), true)
+val PLAYERS_DISCORD_ID_KEY: UniqueKey<PlayersRecord> = Internal.createUniqueKey(Players.PLAYERS, DSL.name("players_discord_id_key"), arrayOf(Players.PLAYERS.DISCORD_ID), true)
 val PLAYERS_NAME_KEY: UniqueKey<PlayersRecord> = Internal.createUniqueKey(Players.PLAYERS, DSL.name("players_name_key"), arrayOf(Players.PLAYERS.NAME), true)
 val PLAYERS_PKEY: UniqueKey<PlayersRecord> = Internal.createUniqueKey(Players.PLAYERS, DSL.name("players_pkey"), arrayOf(Players.PLAYERS.ID), true)
 val PLAYERS_TO_EVENT_PKEY: UniqueKey<PlayersToEventRecord> = Internal.createUniqueKey(PlayersToEvent.PLAYERS_TO_EVENT, DSL.name("players_to_event_pkey"), arrayOf(PlayersToEvent.PLAYERS_TO_EVENT.ID), true)

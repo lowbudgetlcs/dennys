@@ -5,12 +5,12 @@ import com.lowbudgetlcs.api.dto.players.NewPlayerDto
 import com.lowbudgetlcs.api.dto.players.PatchPlayerDto
 import com.lowbudgetlcs.api.dto.players.toDto
 import com.lowbudgetlcs.api.dto.players.toNewPlayer
+import com.lowbudgetlcs.api.dto.players.toPlayerUpdate
 import com.lowbudgetlcs.api.requireScope
 import com.lowbudgetlcs.domain.account.models.toAccountId
 import com.lowbudgetlcs.domain.auth.models.Scope
 import com.lowbudgetlcs.domain.player.IPlayerService
 import com.lowbudgetlcs.domain.player.models.toPlayerId
-import com.lowbudgetlcs.domain.player.models.toPlayerName
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.request.receive
@@ -54,7 +54,7 @@ fun Route.playerRoutesV1(playerService: IPlayerService) {
             patch<PlayerResources.ById> { route ->
                 val dto = call.receive<PatchPlayerDto>()
                 logger.debug(dto.toString())
-                val updated = playerService.renamePlayer(route.playerId.toPlayerId(), dto.name.toPlayerName())
+                val updated = playerService.patchPlayer(route.playerId.toPlayerId(), dto.toPlayerUpdate())
                 call.respond(playerService.getPlayerWithAccounts(updated.id).toDto())
             }
 

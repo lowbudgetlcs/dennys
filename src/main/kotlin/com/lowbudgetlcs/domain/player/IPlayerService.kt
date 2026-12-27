@@ -3,10 +3,10 @@ package com.lowbudgetlcs.domain.player
 import com.lowbudgetlcs.domain.account.models.types.AccountId
 import com.lowbudgetlcs.domain.player.models.NewPlayer
 import com.lowbudgetlcs.domain.player.models.Player
+import com.lowbudgetlcs.domain.player.models.PlayerUpdate
 import com.lowbudgetlcs.domain.player.models.PlayerWithAccounts
 import com.lowbudgetlcs.domain.player.models.PlayerWithTeams
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
-import com.lowbudgetlcs.domain.player.models.types.PlayerName
 
 interface IPlayerService {
     fun getAllPlayers(): List<Player>
@@ -23,9 +23,9 @@ interface IPlayerService {
 
     fun createPlayer(player: NewPlayer): Player
 
-    fun renamePlayer(
+    fun patchPlayer(
         playerId: PlayerId,
-        newName: PlayerName,
+        update: PlayerUpdate,
     ): Player
 
     fun linkAccountToPlayer(

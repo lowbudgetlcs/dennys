@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 data class PlayerWithTeamsDto(
     val id: Int,
     val name: String,
+    val discordId: String?,
     val accounts: List<AccountDto>,
     val teams: List<TeamDto>,
 )

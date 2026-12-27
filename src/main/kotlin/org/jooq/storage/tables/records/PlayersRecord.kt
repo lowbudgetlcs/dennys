@@ -23,6 +23,10 @@ open class PlayersRecord() : UpdatableRecordImpl<PlayersRecord>(Players.PLAYERS)
         set(value): Unit = set(1, value)
         get(): String? = get(1) as String?
 
+    open var discordId: Long?
+        set(value): Unit = set(2, value)
+        get(): Long? = get(2) as Long?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -32,9 +36,10 @@ open class PlayersRecord() : UpdatableRecordImpl<PlayersRecord>(Players.PLAYERS)
     /**
      * Create a detached, initialised PlayersRecord
      */
-    constructor(id: Int? = null, name: String? = null): this() {
+    constructor(id: Int? = null, name: String? = null, discordId: Long? = null): this() {
         this.id = id
         this.name = name
+        this.discordId = discordId
         resetChangedOnNotNull()
     }
 }

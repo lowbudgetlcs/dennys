@@ -1,12 +1,15 @@
 package com.lowbudgetlcs.domain.player
 
+import com.lowbudgetlcs.domain.PatchField
 import com.lowbudgetlcs.domain.account.models.types.AccountId
 import com.lowbudgetlcs.domain.player.models.NewPlayer
 import com.lowbudgetlcs.domain.player.models.Player
+import com.lowbudgetlcs.domain.player.models.PlayerUpdate
 import com.lowbudgetlcs.domain.player.models.PlayerWithAccounts
 import com.lowbudgetlcs.domain.player.models.PlayerWithTeams
 import com.lowbudgetlcs.domain.player.models.toPlayerWithAccounts
 import com.lowbudgetlcs.domain.player.models.toPlayerWithTeams
+import com.lowbudgetlcs.domain.player.models.types.DiscordId
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.player.models.types.PlayerName
 import com.lowbudgetlcs.repositories.DatabaseException
@@ -71,21 +74,26 @@ class PlayerService(
         logger.debug(player.toString())
         require(player.name.value.isNotBlank()) { "Player name cannot be blank" }
         check(!isNameTaken(player.name)) { "Player name already exists" }
+        player.discordId?.let { checkDiscordIdIsFree(it) }
         val player = playerRepository.insert(player) ?: throw DatabaseException("Failed to create player")
         logger.debug("Created: {}", player)
         return player
     }
 
-    override fun renamePlayer(
+    override fun patchPlayer(
         playerId: PlayerId,
-        newName: PlayerName,
+        update: PlayerUpdate,
     ): Player {
-        logger.info("Renaming player '$playerId' to '$newName'...")
-        check(!isNameTaken(newName)) { "Player named ${newName.value} already exists" }
-        this.getPlayer(playerId) // throws if not found
-        val player = playerRepository.renamePlayer(playerId, newName) ?: throw DatabaseException("Failed to rename player")
-        logger.debug("Renamed: {}", player)
-        return player
+        logger.info("Patching player '$playerId'...")
+        val player = getPlayer(playerId)
+        update.name?.let { name ->
+            val owner = playerRepository.getByName(name)
+            check(owner == null || owner.id == playerId) { "Player named ${name.value} already exists" }
+        }
+        (update.discordId as? PatchField.Value)?.value?.let { checkDiscordIdIsFree(it, playerId) }
+        val updated = playerRepository.update(player, update) ?: throw DatabaseException("Failed to patch player")
+        logger.debug("Patched: {}", updated)
+        return updated
     }
 
     // TODO: Extract some of this logic into separate functions
@@ -119,6 +127,14 @@ class PlayerService(
         check(account.playerId == player.id) { "Account belongs to different player." }
         accountRepository.updatePlayerId(accountId, null) ?: throw DatabaseException("Failed to remove account.")
         return playerRepository.getById(playerId) ?: throw NoSuchElementException("Player not found.")
+    }
+
+    private fun checkDiscordIdIsFree(
+        discordId: DiscordId,
+        playerId: PlayerId? = null,
+    ) {
+        val owner = playerRepository.getByDiscordId(discordId)
+        check(owner == null || owner.id == playerId) { "Discord id already belongs to player ${owner?.id?.value}." }
     }
 
     /**

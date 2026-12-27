@@ -2881,13 +2881,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/PlayerDto"
         "400":
-          description: Name field is empty
+          description: Malformed request body
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "409":
-          description: Player name already exists
+          description: Player name or Discord id already belongs to another player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Invalid name or Discord id
           content:
             application/json:
               schema:
@@ -2945,7 +2951,7 @@ paths:
         - name: playerId
           in: path
           required: true
-          description: ID of the player to rename
+          description: ID of the player to patch
           schema:
             type: integer
       requestBody:
@@ -2957,19 +2963,31 @@ paths:
               $ref: "#/components/schemas/PatchPlayerDto"
       responses:
         "200":
-          description: Player renamed successfully
+          description: Player updated
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlayerDto"
         "400":
-          description: Invalid input
+          description: Malformed request body
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Player not found
+        "409":
+          description: Player name or Discord id already belongs to another player
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Invalid name or Discord id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         default:
           description: Unexpected error
           content:
@@ -4521,17 +4539,28 @@ components:
         name:
           type: string
           example: ruuffian#FUNZ
+        discordId:
+          type: string
+          nullable: true
+          description: Discord user id. A string, because it exceeds the range JavaScript numbers hold exactly.
+          example: "1094302752802361584"
 
     PlayerDto:
       type: object
       required:
         - id
         - name
+        - discordId
       properties:
         id:
           type: integer
         name:
           type: string
+        discordId:
+          type: string
+          nullable: true
+          description: Discord user id. A string, because it exceeds the range JavaScript numbers hold exactly.
+          example: "1094302752802361584"
         accounts:
           type: array
           items:
@@ -4542,12 +4571,18 @@ components:
       required:
         - id
         - name
+        - discordId
         - teams
       properties:
         id:
           type: integer
         name:
           type: string
+        discordId:
+          type: string
+          nullable: true
+          description: Discord user id. A string, because it exceeds the range JavaScript numbers hold exactly.
+          example: "1094302752802361584"
         accounts:
           type: array
           items:
@@ -4572,6 +4607,11 @@ components:
           type: string
           description: New player name (not necessarily a Riot ID)
           example: newname
+        discordId:
+          type: string
+          nullable: true
+          description: Discord user id. A string, because it exceeds the range JavaScript numbers hold exactly. Omit to keep the current value; `null` clears it.
+          example: "1094302752802361584"
 
     # Riot Account Schemas
     NewRiotAccountDto:
