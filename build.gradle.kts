@@ -13,7 +13,7 @@ plugins {
 }
 
 group = "com.lowbudgetlcs"
-version = "1.5.0"
+version = "2.0.0"
 
 application {
     mainClass.set("io.ktor.server.netty.EngineMain")
