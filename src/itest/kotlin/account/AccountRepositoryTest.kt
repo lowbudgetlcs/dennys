@@ -43,7 +43,7 @@ class AccountRepositoryTest :
             inserted.shouldNotBeNull()
             inserted.puuid shouldBe testPuuid
             inserted.gameName shouldBe GameName("Full Metal", "FLAME")
-            inserted.refreshedAt.shouldBeNull()
+            inserted.refreshedAt.shouldNotBeNull()
             inserted.playerId shouldBe null
 
             val fetched = repo.getById(inserted.id)

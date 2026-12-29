@@ -53,6 +53,7 @@ class AccountRepository(
                 .set(RIOT_ACCOUNTS.RIOT_PUUID, puuid.value)
                 .set(RIOT_ACCOUNTS.NAME, newAccount.name)
                 .set(RIOT_ACCOUNTS.TAG, newAccount.tag)
+                .set(RIOT_ACCOUNTS.LAST_REFRESHED_AT, DSL.currentInstant())
                 .onConflict(RIOT_ACCOUNTS.RIOT_PUUID)
                 .doNothing()
                 .returning(RIOT_ACCOUNTS.ID)
