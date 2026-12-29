@@ -9,5 +9,5 @@ interface IAccountService {
 
     fun getAllAccounts(): List<Account>
 
-    suspend fun createAccount(account: NewAccount): Account
+    suspend fun createAccount(newAccount: NewAccount): Account
 }
