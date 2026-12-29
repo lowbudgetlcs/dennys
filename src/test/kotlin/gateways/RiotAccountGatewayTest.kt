@@ -1,5 +1,6 @@
 package gateways
 
+import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.gateways.riot.RiotApiException
 import com.lowbudgetlcs.gateways.riot.account.RiotAccountGateway
@@ -91,7 +92,9 @@ class RiotAccountGatewayTest :
         "a 200 maps the payload onto the domain account" {
             val gateway = gatewayOf(Recorder().ok())
 
-            gateway.getAccountByPuuid(puuid).riotPuuid shouldBe puuid
+            val account = gateway.getAccountByPuuid(puuid)
+            account.riotPuuid shouldBe puuid
+            account.gameName shouldBe GameName("Full Metal", "FLAME")
         }
 
         "a 400 is an invalid-PUUID argument failure" {

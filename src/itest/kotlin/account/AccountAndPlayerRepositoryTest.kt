@@ -2,6 +2,7 @@ package account
 
 import com.lowbudgetlcs.domain.account.models.Account
 import com.lowbudgetlcs.domain.account.models.NewAccount
+import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.domain.player.models.NewPlayer
 import com.lowbudgetlcs.domain.player.models.Player
@@ -55,8 +56,7 @@ class AccountAndPlayerRepositoryTest :
                 accountRepo.insert(
                     NewAccount(
                         puuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC794"),
-                        name = "ruuffian",
-                        tag = "NA1",
+                        gameName = GameName("ruuffian", "NA1"),
                     ),
                 )
                     ?: throw Exception("Failed to insert initial account.")
@@ -83,8 +83,7 @@ class AccountAndPlayerRepositoryTest :
                     NewAccount(
                         puuid = puuid,
                         playerId = player2.id,
-                        name = "zain",
-                        tag = "EUW",
+                        gameName = GameName("zain", "EUW"),
                     ),
                 )
             a.shouldNotBeNull()
@@ -109,8 +108,7 @@ class AccountAndPlayerRepositoryTest :
             val fetched = forPlayer.single()
             fetched.id shouldBe account.id
             fetched.playerId shouldBe player.id
-            fetched.name shouldBe "ruuffian"
-            fetched.tag shouldBe "NA1"
+            fetched.gameName shouldBe GameName("ruuffian", "NA1")
         }
 
         "getByPlayerId does not return another player's accounts." {
@@ -125,8 +123,7 @@ class AccountAndPlayerRepositoryTest :
             val accounts = accountRepo.getByPlayerIds(listOf(player.id, player2.id))
             accounts.map { it.playerId }.toSet() shouldBe setOf(player.id, player2.id)
             val fetched = accounts.single { it.playerId == player2.id }
-            fetched.name shouldBe "zain"
-            fetched.tag shouldBe "EUW"
+            fetched.gameName shouldBe GameName("zain", "EUW")
             accountRepo.getByPlayerIds(emptyList()).shouldBeEmpty()
         }
     })

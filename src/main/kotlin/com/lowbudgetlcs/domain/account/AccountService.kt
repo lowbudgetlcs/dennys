@@ -36,10 +36,10 @@ class AccountService(
 
         account.playerId?.let { playerRepository.getById(it) ?: throw NoSuchElementException("Player not found") }
 
-        // Call Riot API to verify PUUID
-        riotAccountGateway.getAccountByPuuid(account.puuid) // throws if anything fails
+        val riotAccount = riotAccountGateway.getAccountByPuuid(account.puuid)
+        val verified = account.copy(gameName = riotAccount.gameName ?: account.gameName)
 
-        return accountRepository.insert(account) ?: throw DatabaseException("Failed to insert account")
+        return accountRepository.insert(verified) ?: throw DatabaseException("Failed to insert account")
     }
 
     fun isPuuidTaken(puuid: Puuid): Boolean {

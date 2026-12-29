@@ -37,7 +37,7 @@ import io.mockk.verify
 
 private val TEAM = TeamId(45)
 private val EVENT = EventId(29)
-private val ACCOUNT = Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7))
+private val ACCOUNT = Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7), gameName = null)
 private val PLAYER = PlayerWithAccounts(PlayerId(7), PlayerName("ruuffian"), null, listOf(ACCOUNT))
 private val ROSTER = TeamWithPlayers(TEAM, TeamName("Tree Gang"), null, EVENT, listOf(PLAYER))
 

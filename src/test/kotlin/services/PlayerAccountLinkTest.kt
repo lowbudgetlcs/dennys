@@ -41,7 +41,7 @@ class PlayerAccountLinkTest :
         val fullMetal = Player(OWNER, "Full Metal".toPlayerName())
 
         /** An account held by [owner], or unowned when null. */
-        fun accountOwnedBy(owner: PlayerId?) = Account(ACCOUNT_ID, FULL_METAL_PUUID, owner)
+        fun accountOwnedBy(owner: PlayerId?) = Account(ACCOUNT_ID, FULL_METAL_PUUID, owner, gameName = null)
 
         "an unowned account links to the player" {
             every { playerRepo.getById(OWNER) } returns fullMetal

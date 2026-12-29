@@ -2,6 +2,7 @@ package account
 
 import com.lowbudgetlcs.domain.account.models.NewAccount
 import com.lowbudgetlcs.domain.account.models.types.AccountId
+import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.repositories.account.AccountRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -38,13 +39,12 @@ class AccountRepositoryTest :
         }
 
         "insert and getById preserve the Riot name and tag on an unlinked account" {
-            val newAccount = NewAccount(testPuuid, name = "Full Metal", tag = "FLAME")
+            val newAccount = NewAccount(testPuuid, gameName = GameName("Full Metal", "FLAME"))
             val inserted = repo.insert(newAccount)
 
             inserted.shouldNotBeNull()
             inserted.puuid shouldBe testPuuid
-            inserted.name shouldBe "Full Metal"
-            inserted.tag shouldBe "FLAME"
+            inserted.gameName shouldBe GameName("Full Metal", "FLAME")
             inserted.playerId shouldBe null
 
             val fetched = repo.getById(inserted.id)
@@ -64,8 +64,7 @@ class AccountRepositoryTest :
             val all = repo.getAll()
             all.shouldHaveSize(2)
             val unfilled = all.single { it.puuid == puuid }
-            unfilled.name.shouldBeNull()
-            unfilled.tag.shouldBeNull()
+            unfilled.gameName.shouldBeNull()
         }
 
         "getAccountByPuuid returns correct account" {
@@ -73,7 +72,6 @@ class AccountRepositoryTest :
 
             fetched.shouldNotBeNull()
             fetched.puuid shouldBe testPuuid
-            fetched.name shouldBe "Full Metal"
-            fetched.tag shouldBe "FLAME"
+            fetched.gameName shouldBe GameName("Full Metal", "FLAME")
         }
     })

@@ -4,6 +4,7 @@ import com.lowbudgetlcs.domain.account.models.Account
 import com.lowbudgetlcs.domain.account.models.NewAccount
 import com.lowbudgetlcs.domain.account.models.toAccountId
 import com.lowbudgetlcs.domain.account.models.types.AccountId
+import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import org.jooq.DSLContext
@@ -35,8 +36,8 @@ class AccountRepository(
                 .insertInto(RIOT_ACCOUNTS)
                 .set(RIOT_ACCOUNTS.RIOT_PUUID, newAccount.puuid.value)
                 .set(RIOT_ACCOUNTS.PLAYER_ID, newAccount.playerId?.value)
-                .set(RIOT_ACCOUNTS.NAME, newAccount.name)
-                .set(RIOT_ACCOUNTS.TAG, newAccount.tag)
+                .set(RIOT_ACCOUNTS.NAME, newAccount.gameName?.name)
+                .set(RIOT_ACCOUNTS.TAG, newAccount.gameName?.tag)
                 .returning(RIOT_ACCOUNTS.ID)
                 .fetchOne()
                 ?.get(RIOT_ACCOUNTS.ID)
@@ -74,14 +75,12 @@ internal fun rowToAccount(row: Record): Account? {
     val accountId = row[RIOT_ACCOUNTS.ID]?.toAccountId() ?: return null
     val puuid = row[RIOT_ACCOUNTS.RIOT_PUUID]?.let { Puuid(it) } ?: return null
     val playerId = row[RIOT_ACCOUNTS.PLAYER_ID]?.let { PlayerId(it) }
-    val name = row[RIOT_ACCOUNTS.NAME]
-    val tag = row[RIOT_ACCOUNTS.TAG]
+    val gameName = GameName.fromNullable(row[RIOT_ACCOUNTS.NAME], row[RIOT_ACCOUNTS.TAG])
 
     return Account(
         id = accountId,
         puuid = puuid,
         playerId = playerId,
-        name = name,
-        tag = tag,
+        gameName = gameName,
     )
 }

@@ -150,7 +150,7 @@ class TeamServiceTest :
             val eventId = EventId(9)
             val linked = Player(PlayerId(1), PlayerName("linked"))
             val unlinked = Player(PlayerId(2), PlayerName("unlinked"))
-            val account = Account(AccountId(5), Puuid("p".repeat(78)), linked.id)
+            val account = Account(AccountId(5), Puuid("p".repeat(78)), linked.id, gameName = null)
             every { teamRepo.getById(team.id) } returns team
             every { teamRepo.isInEvent(team.id, eventId) } returns true
             every { playerRepo.getRoster(team.id, eventId) } returns listOf(linked, unlinked)
