@@ -3322,6 +3322,7 @@ paths:
                 name: "ruuffian"
                 tag: "NA1"
                 playerId: null
+                refreshedAt: null
         "400":
           description: Malformed request body
         "422":
@@ -3379,8 +3380,9 @@ paths:
 
         Looks up the existing account in Riot using its stored identifier.
         Updates the name and tag together without changing the linked player.
-        No request body is needed. If Riot omits either value or returns a
-        blank value, both stored fields are preserved.
+        No request body is needed. Every successful refresh updates `refreshedAt`,
+        even if the name and tag are unchanged. Failed lookups leave the name,
+        tag and timestamp unchanged.
       operationId: refreshRiotAccount
       x-required-scope: players:write
       tags:
@@ -3404,6 +3406,7 @@ paths:
                 name: "Full Metal"
                 tag: "FLAME"
                 playerId: 7
+                refreshedAt: "2026-12-28T19:00:00Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4836,6 +4839,7 @@ components:
         - id
         - name
         - tag
+        - refreshedAt
       properties:
         id:
           type: integer
@@ -4850,6 +4854,11 @@ components:
         playerId:
           type: integer
           nullable: true
+        refreshedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Time of the last successful account refresh. Null until the first successful refresh.
 
     # Team Schemas
     NewTeamDto:

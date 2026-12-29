@@ -43,6 +43,7 @@ class AccountRepositoryTest :
             inserted.shouldNotBeNull()
             inserted.puuid shouldBe testPuuid
             inserted.gameName shouldBe GameName("Full Metal", "FLAME")
+            inserted.refreshedAt.shouldBeNull()
             inserted.playerId shouldBe null
 
             val fetched = repo.getById(inserted.id)
@@ -61,6 +62,7 @@ class AccountRepositoryTest :
             all.shouldHaveSize(2)
             val unfilled = all.single { it.puuid == puuid }
             unfilled.gameName.shouldBeNull()
+            unfilled.refreshedAt.shouldBeNull()
         }
 
         "getAccountByPuuid returns correct account" {

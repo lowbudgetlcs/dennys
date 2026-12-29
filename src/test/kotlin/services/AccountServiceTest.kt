@@ -19,13 +19,14 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.time.Instant
 
 class AccountServiceTest :
     StringSpec({
         "refresh fills a legacy account using its stored PUUID" {
             val accounts = mockk<IAccountRepository>()
             val riot = mockk<IRiotAccountGateway>()
-            val account = Account(AccountId(1), Puuid("p".repeat(78)), null, null)
+            val account = Account(AccountId(1), Puuid("p".repeat(78)), null, null, null)
             val gameName = GameName("Full Metal", "FLAME")
             every { accounts.getById(account.id) } returns account
             coEvery { riot.getAccount(account.puuid.value) } returns RiotAccount(account.puuid, gameName)
@@ -34,10 +35,23 @@ class AccountServiceTest :
             AccountService(accounts, riot).refreshAccount(account.id) shouldBe account.copy(gameName = gameName)
         }
 
+        "refresh records a new timestamp even when the game name is unchanged" {
+            val accounts = mockk<IAccountRepository>()
+            val riot = mockk<IRiotAccountGateway>()
+            val gameName = GameName("Full Metal", "FLAME")
+            val account = Account(AccountId(1), Puuid("p".repeat(78)), null, gameName, Instant.EPOCH)
+            val refreshed = account.copy(refreshedAt = Instant.parse("2026-12-28T19:00:00Z"))
+            every { accounts.getById(account.id) } returns account
+            coEvery { riot.getAccount(account.puuid.value) } returns RiotAccount(account.puuid, gameName)
+            every { accounts.updateGameName(account.id, gameName) } returns refreshed
+
+            AccountService(accounts, riot).refreshAccount(account.id) shouldBe refreshed
+        }
+
         "refresh propagates gateway failures without writing to the account" {
             val accounts = mockk<IAccountRepository>()
             val riot = mockk<IRiotAccountGateway>()
-            val account = Account(AccountId(1), Puuid("p".repeat(78)), null, GameName("Before", "OLD"))
+            val account = Account(AccountId(1), Puuid("p".repeat(78)), null, GameName("Before", "OLD"), Instant.EPOCH)
             every { accounts.getById(account.id) } returns account
             val service = AccountService(accounts, riot)
 

@@ -15,4 +15,5 @@ fun Account.toDto() =
         name = gameName?.name,
         tag = gameName?.tag,
         playerId = playerId?.value,
+        refreshedAt = refreshedAt,
     )

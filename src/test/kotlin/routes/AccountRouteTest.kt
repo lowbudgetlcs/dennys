@@ -16,6 +16,7 @@ import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.gateways.riot.RiotApiException
 import com.lowbudgetlcs.gateways.riot.account.IRiotAccountGateway
 import com.lowbudgetlcs.repositories.account.IAccountRepository
+import com.lowbudgetlcs.serializers.InstantSerializer
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.ktor.client.request.post
@@ -33,6 +34,8 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.modules.SerializersModule
+import java.time.Instant
 
 private fun ApplicationTestBuilder.serveAccounts(
     accounts: IAccountRepository,
@@ -40,7 +43,9 @@ private fun ApplicationTestBuilder.serveAccounts(
     principal: ApiPrincipal = ADMIN_PRINCIPAL,
 ) {
     install(Resources)
-    install(ContentNegotiation) { json() }
+    install(ContentNegotiation) {
+        json(Json { serializersModule = SerializersModule { contextual(Instant::class, InstantSerializer) } })
+    }
     application {
         setupStatusPages()
         authenticatedRouting(principal) { accountRoutesV1(AccountService(accounts, riot)) }
@@ -58,9 +63,9 @@ class AccountRouteTest :
         "refresh uses the stored PUUID and returns only public account fields" {
             val accounts = mockk<IAccountRepository>()
             val riot = mockk<IRiotAccountGateway>()
-            val account = Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7), GameName("Before", "OLD"))
+            val account = Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7), GameName("Before", "OLD"), null)
             val gameName = GameName("After", "NEW")
-            val updated = account.copy(gameName = gameName)
+            val updated = account.copy(gameName = gameName, refreshedAt = Instant.parse("2026-12-28T19:00:00Z"))
             every { accounts.getById(account.id) } returns account andThen updated
             coEvery { riot.getAccount(account.puuid.value) } returns RiotAccount(account.puuid, gameName)
             every { accounts.updateGameName(account.id, gameName) } returns updated
@@ -70,7 +75,9 @@ class AccountRouteTest :
                 val response = client.post("/account/5/refresh")
                 response.status shouldBe HttpStatusCode.OK
                 Json.parseToJsonElement(response.bodyAsText()) shouldBe
-                    Json.parseToJsonElement("""{"id":5,"name":"After","tag":"NEW","playerId":7}""")
+                    Json.parseToJsonElement(
+                        """{"id":5,"name":"After","tag":"NEW","playerId":7,"refreshedAt":"2026-12-28T19:00:00Z"}""",
+                    )
                 client.post("/account/5/refresh").status shouldBe HttpStatusCode.OK
             }
         }
@@ -78,7 +85,7 @@ class AccountRouteTest :
         "refresh distinguishes missing accounts, incomplete Riot data and temporary failures" {
             val accounts = mockk<IAccountRepository>()
             val riot = mockk<IRiotAccountGateway>()
-            val account = Account(AccountId(5), Puuid("p".repeat(78)), null, null)
+            val account = Account(AccountId(5), Puuid("p".repeat(78)), null, null, null)
             every { accounts.getById(account.id) } returns account
             every { accounts.getById(AccountId(6)) } returns null
             coEvery { riot.getAccount(account.puuid.value) } throws NoSuchElementException("Riot account not found")
@@ -107,7 +114,7 @@ class AccountRouteTest :
             val puuid = Puuid("p".repeat(78))
             val gameName = GameName("Full Metal", "FLAME")
             coEvery { riot.getAccount(gameName) } returns RiotAccount(puuid)
-            val account = Account(AccountId(1), puuid, null, gameName)
+            val account = Account(AccountId(1), puuid, null, gameName, refreshedAt = null)
             every { accounts.getAccountByPuuid(puuid) } returns null andThen account
             every { accounts.insert(NewAccount("Full Metal", "FLAME"), puuid) } returns account
 
@@ -117,7 +124,9 @@ class AccountRouteTest :
                 val created = createAccount(body)
                 created.status shouldBe HttpStatusCode.Created
                 Json.parseToJsonElement(created.bodyAsText()) shouldBe
-                    Json.parseToJsonElement("""{"id":1,"name":"Full Metal","tag":"FLAME","playerId":null}""")
+                    Json.parseToJsonElement(
+                        """{"id":1,"name":"Full Metal","tag":"FLAME","playerId":null,"refreshedAt":null}""",
+                    )
                 createAccount(body).status shouldBe HttpStatusCode.Conflict
             }
         }

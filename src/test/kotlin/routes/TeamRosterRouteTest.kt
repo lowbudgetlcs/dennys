@@ -39,7 +39,8 @@ import io.mockk.verify
 
 private val TEAM = TeamId(45)
 private val EVENT = EventId(29)
-private val ACCOUNT = Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7), GameName("Full Metal", "FLAME"))
+private val ACCOUNT =
+    Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7), GameName("Full Metal", "FLAME"), refreshedAt = null)
 private val PLAYER = PlayerWithAccounts(PlayerId(7), PlayerName("ruuffian"), null, listOf(ACCOUNT))
 private val ROSTER = TeamWithPlayers(TEAM, TeamName("Tree Gang"), null, EVENT, listOf(PLAYER))
 
@@ -72,6 +73,7 @@ class TeamRosterRouteTest :
                 roster shouldContain "\"eventId\":29"
                 roster shouldContain "\"name\":\"Full Metal\""
                 roster shouldContain "\"tag\":\"FLAME\""
+                roster shouldContain "\"refreshedAt\":null"
                 roster shouldNotContain ACCOUNT.puuid.value
                 addPlayer("""{"playerId":7,"eventId":29}""").status shouldBe HttpStatusCode.OK
                 client.delete("/team/45/players/7?eventId=29").bodyAsText() shouldContain "\"players\":[]"

@@ -114,9 +114,15 @@ class AccountAndPlayerRepositoryTest :
             val linked = accountRepo.updatePlayerId(inserted.id, owner.id).shouldNotBeNull()
             val gameName = GameName("After", "NEW")
 
-            val refreshed = accountRepo.updateGameName(linked.id, gameName)
+            val refreshed = accountRepo.updateGameName(linked.id, gameName).shouldNotBeNull()
 
-            refreshed shouldBe linked.copy(gameName = gameName)
+            linked.refreshedAt shouldBe null
+            val refreshedAt = refreshed.refreshedAt.shouldNotBeNull()
+            refreshed shouldBe linked.copy(gameName = gameName, refreshedAt = refreshedAt)
             accountRepo.getAccountByPuuid(puuid) shouldBe refreshed
+
+            val unchanged = accountRepo.updateGameName(linked.id, gameName).shouldNotBeNull()
+            unchanged.refreshedAt.shouldNotBeNull().isAfter(refreshedAt) shouldBe true
+            accountRepo.updatePlayerId(linked.id, null)?.refreshedAt shouldBe unchanged.refreshedAt
         }
     })

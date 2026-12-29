@@ -33,7 +33,7 @@ private fun accountOf(
     id: Int,
     owner: PlayerId?,
     suffix: Char,
-) = Account(AccountId(id), puuidOf(suffix), owner, gameName = null)
+) = Account(AccountId(id), puuidOf(suffix), owner, gameName = null, refreshedAt = null)
 
 class PlayerWithAccountsTest :
     StringSpec({

@@ -39,7 +39,6 @@ class AccountService(
         val gameName =
             riotAccountGateway.getAccount(account.puuid.value).gameName
                 ?: throw GatewayException("Failed to retrieve the account's game name.")
-        if (account.gameName == gameName) return account
 
         return accountRepository.updateGameName(accountId, gameName)
             ?: throw DatabaseException("Failed to refresh account.")
