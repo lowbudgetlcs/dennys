@@ -3322,7 +3322,7 @@ paths:
                 name: "ruuffian"
                 tag: "NA1"
                 playerId: null
-                refreshedAt: null
+                refreshedAt: "2026-12-28T18:00:00Z"
         "400":
           description: Malformed request body
         "422":
@@ -4858,7 +4858,10 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: Time of the last successful account refresh. Null until the first successful refresh.
+          description: >-
+            Set when the account is created and updated on each successful refresh.
+            Null only for accounts created before timestamp tracking began that have
+            never been refreshed successfully.
 
     # Team Schemas
     NewTeamDto:
