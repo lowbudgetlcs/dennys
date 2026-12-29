@@ -1,15 +1,17 @@
 package com.lowbudgetlcs.gateways.riot.account
 
 import com.lowbudgetlcs.domain.account.models.RiotAccount
-import com.lowbudgetlcs.domain.account.models.types.Puuid
+import com.lowbudgetlcs.domain.account.models.toPuuid
+import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.gateways.riot.RiotApiException
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.headers
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.request
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import io.ktor.http.appendPathSegments
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -17,28 +19,27 @@ import org.slf4j.LoggerFactory
 class RiotAccountGateway(
     private val client: HttpClient,
     private val apiKey: String,
-    private val baseUrl: String = "https://americas.api.riotgames.com",
+    baseUrl: String = "https://americas.api.riotgames.com",
 ) : IRiotAccountGateway {
     private val logger: Logger = LoggerFactory.getLogger(this::class.java)
+    private val accountsUrl = URLBuilder(baseUrl).appendPathSegments("riot", "account", "v1", "accounts").build()
 
-    override suspend fun getAccountByPuuid(puuid: Puuid): RiotAccount {
-        logger.debug("Fetching account for '${puuid.value}'...")
+    override suspend fun getAccount(puuid: String): RiotAccount {
+        val url = URLBuilder(accountsUrl).appendPathSegments("by-puuid", puuid.toPuuid().value).build()
+        return fetchAccount(url)
+    }
+
+    override suspend fun getAccount(gameName: GameName): RiotAccount {
+        val url =
+            URLBuilder(accountsUrl)
+                .appendPathSegments("by-riot-id", gameName.name, gameName.tag, encodeSlash = true)
+                .build()
+        return fetchAccount(url)
+    }
+
+    private suspend fun fetchAccount(url: Url): RiotAccount {
         val response: HttpResponse =
-            client.get(baseUrl) {
-                // Appended as a path segment rather than interpolated: interpolating the Puuid
-                // wrapper sent its toString(), so Riot received 'Puuid(value=...)' and answered
-                // 400, which surfaced to clients as "Invalid Riot PUUID" for valid accounts.
-                url {
-                    appendPathSegments(
-                        "riot",
-                        "account",
-                        "v1",
-                        "accounts",
-                        "by-puuid",
-                        puuid.value,
-                        encodeSlash = true,
-                    )
-                }
+            client.get(url) {
                 headers {
                     append("X-Riot-Token", apiKey)
                 }
@@ -50,16 +51,10 @@ class RiotAccountGateway(
                 response.body<RiotAccountDto>().toRiotAccount()
             }
 
-            HttpStatusCode.BadRequest -> {
-                // Puuid validates its own format, so Riot rejecting the value points at the
-                // request we built rather than at the caller. Name the URL to keep that visible.
-                logger.warn("Riot rejected the PUUID in '${response.request.url}' as malformed.")
-                throw IllegalArgumentException("Invalid Riot PUUID")
-            }
-
-            HttpStatusCode.NotFound -> throw NoSuchElementException("Riot account not found for PUUID")
+            HttpStatusCode.BadRequest -> throw IllegalArgumentException("Invalid Riot account identifier")
+            HttpStatusCode.NotFound -> throw NoSuchElementException("Riot account not found")
             else -> {
-                logger.warn("Failed to fetch account from '${response.request.url}': ${response.status}")
+                logger.warn("Failed to fetch account from '$url': ${response.status}")
                 throw RiotApiException("Unexpected Riot API error: ${response.status}", response.status.value)
             }
         }

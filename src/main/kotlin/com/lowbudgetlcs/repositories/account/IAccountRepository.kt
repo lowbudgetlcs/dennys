@@ -19,7 +19,11 @@ interface IAccountRepository {
     /** Every account linked to any of [playerIds], in one query. */
     fun getByPlayerIds(playerIds: List<PlayerId>): List<Account>
 
-    fun insert(newAccount: NewAccount): Account?
+    /** Returns null if the PUUID already exists. */
+    fun insert(
+        newAccount: NewAccount,
+        puuid: Puuid,
+    ): Account?
 
     fun updatePlayerId(
         accountId: AccountId,
