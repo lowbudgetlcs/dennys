@@ -8,7 +8,6 @@ import com.lowbudgetlcs.domain.player.models.NewPlayer
 import com.lowbudgetlcs.domain.player.models.Player
 import com.lowbudgetlcs.domain.player.models.toPlayerId
 import com.lowbudgetlcs.domain.player.models.toPlayerName
-import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.repositories.account.AccountRepository
 import com.lowbudgetlcs.repositories.player.PlayerRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -54,10 +53,8 @@ class AccountAndPlayerRepositoryTest :
             ) ?: throw Exception("Failed to insert initial player2.")
             account =
                 accountRepo.insert(
-                    NewAccount(
-                        puuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC794"),
-                        gameName = GameName("ruuffian", "NA1"),
-                    ),
+                    NewAccount("ruuffian", "NA1"),
+                    Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC794"),
                 )
                     ?: throw Exception("Failed to insert initial account.")
         }
@@ -76,27 +73,10 @@ class AccountAndPlayerRepositoryTest :
             }
         }
 
-        "Inserting an account with a valid playerId succeeds." {
+        "A newly inserted account can be linked to a player." {
             val puuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC791")
-            val a =
-                accountRepo.insert(
-                    NewAccount(
-                        puuid = puuid,
-                        playerId = player2.id,
-                        gameName = GameName("zain", "EUW"),
-                    ),
-                )
-            a.shouldNotBeNull()
-            a.playerId.shouldNotBeNull()
-            a.playerId shouldBe player2.id
-        }
-
-        "Inserting an account with an invalid playerId fails." {
-            val puuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC792")
-            val id = PlayerId(-1)
-            shouldThrow<IntegrityConstraintViolationException> {
-                accountRepo.insert(NewAccount(puuid, id))
-            }
+            val inserted = accountRepo.insert(NewAccount("zain", "EUW"), puuid).shouldNotBeNull()
+            accountRepo.updatePlayerId(inserted.id, player2.id)?.playerId shouldBe player2.id
         }
 
         // Runs on the state the cases above leave behind: account (…794) belongs to player, and

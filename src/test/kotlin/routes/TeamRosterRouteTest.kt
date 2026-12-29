@@ -4,6 +4,7 @@ import com.lowbudgetlcs.api.routes.v1.team.teamRoutesV1
 import com.lowbudgetlcs.api.setupStatusPages
 import com.lowbudgetlcs.domain.account.models.Account
 import com.lowbudgetlcs.domain.account.models.types.AccountId
+import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.PlayerWithAccounts
@@ -18,6 +19,7 @@ import com.lowbudgetlcs.domain.team.models.types.TeamName
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.post
@@ -37,7 +39,7 @@ import io.mockk.verify
 
 private val TEAM = TeamId(45)
 private val EVENT = EventId(29)
-private val ACCOUNT = Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7), gameName = null)
+private val ACCOUNT = Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7), GameName("Full Metal", "FLAME"))
 private val PLAYER = PlayerWithAccounts(PlayerId(7), PlayerName("ruuffian"), null, listOf(ACCOUNT))
 private val ROSTER = TeamWithPlayers(TEAM, TeamName("Tree Gang"), null, EVENT, listOf(PLAYER))
 
@@ -68,7 +70,9 @@ class TeamRosterRouteTest :
                 serve(service)
                 val roster = client.get("/team/45/players?eventId=29").bodyAsText()
                 roster shouldContain "\"eventId\":29"
-                roster shouldContain "\"riotPuuid\":\"${ACCOUNT.puuid.value}\""
+                roster shouldContain "\"name\":\"Full Metal\""
+                roster shouldContain "\"tag\":\"FLAME\""
+                roster shouldNotContain ACCOUNT.puuid.value
                 addPlayer("""{"playerId":7,"eventId":29}""").status shouldBe HttpStatusCode.OK
                 client.delete("/team/45/players/7?eventId=29").bodyAsText() shouldContain "\"players\":[]"
             }

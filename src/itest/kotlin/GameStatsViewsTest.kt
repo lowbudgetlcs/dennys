@@ -166,7 +166,9 @@ class GameStatsViewsTest :
                 PlayerRepository(dsl).insert(NewPlayer("Blue Mid".toPlayerName()))
                     ?: throw Exception("Failed to insert player.")
             bluePlayerId = player.id.value
-            AccountRepository(dsl).insert(NewAccount(Puuid(BLUE_PUUID), player.id))
+            val accounts = AccountRepository(dsl)
+            val account = accounts.insert(NewAccount("Blue Mid", "NA1"), Puuid(BLUE_PUUID))!!
+            accounts.updatePlayerId(account.id, player.id)
 
             val games = GameRepository(dsl)
             val matchData = RiotMatchDataRepository(dsl)

@@ -8,7 +8,6 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import io.kotest.matchers.string.shouldNotContain
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -61,30 +60,35 @@ private class Recorder {
 
 class RiotAccountGatewayTest :
     StringSpec({
-        val puuid = Puuid(FULL_METAL_PUUID)
-
-        "the request path carries the bare PUUID, not the wrapper type's toString" {
+        "a Riot ID lookup encodes name and tag as separate path segments" {
             val recorder = Recorder()
+            val account = gatewayOf(recorder.ok()).getAccount(GameName("Full Metal", "A/B"))
 
-            gatewayOf(recorder.ok()).getAccountByPuuid(puuid)
-
-            recorder.url shouldContain "/riot/account/v1/accounts/by-puuid/$FULL_METAL_PUUID"
-            recorder.url shouldNotContain "Puuid("
-            recorder.url shouldNotContain "value="
+            recorder.url shouldBe
+                "https://americas.api.riotgames.com/riot/account/v1/accounts/by-riot-id/Full%20Metal/A%2FB"
+            account.riotPuuid shouldBe Puuid(FULL_METAL_PUUID)
         }
 
-        "the PUUID is the final path segment, with nothing appended" {
+        "a string lookup sends the bare PUUID to the by-puuid endpoint" {
             val recorder = Recorder()
 
-            gatewayOf(recorder.ok()).getAccountByPuuid(puuid)
+            gatewayOf(recorder.ok()).getAccount(FULL_METAL_PUUID)
 
-            recorder.url.substringAfterLast('/') shouldBe FULL_METAL_PUUID
+            recorder.url shouldBe
+                "https://americas.api.riotgames.com/riot/account/v1/accounts/by-puuid/$FULL_METAL_PUUID"
+        }
+
+        "an invalid PUUID is rejected before calling Riot" {
+            val recorder = Recorder()
+
+            shouldThrow<IllegalArgumentException> { gatewayOf(recorder.ok()).getAccount("invalid") }
+            recorder.request shouldBe null
         }
 
         "the API key is sent as X-Riot-Token" {
             val recorder = Recorder()
 
-            gatewayOf(recorder.ok()).getAccountByPuuid(puuid)
+            gatewayOf(recorder.ok()).getAccount(FULL_METAL_PUUID)
 
             recorder.request?.headers?.get("X-Riot-Token") shouldBe "test-key"
         }
@@ -92,29 +96,29 @@ class RiotAccountGatewayTest :
         "a 200 maps the payload onto the domain account" {
             val gateway = gatewayOf(Recorder().ok())
 
-            val account = gateway.getAccountByPuuid(puuid)
-            account.riotPuuid shouldBe puuid
+            val account = gateway.getAccount(FULL_METAL_PUUID)
+            account.riotPuuid shouldBe Puuid(FULL_METAL_PUUID)
             account.gameName shouldBe GameName("Full Metal", "FLAME")
         }
 
-        "a 400 is an invalid-PUUID argument failure" {
+        "a 400 is an invalid account identifier" {
             val gateway = gatewayOf(MockEngine { respondError(HttpStatusCode.BadRequest) })
 
-            val ex = shouldThrow<IllegalArgumentException> { gateway.getAccountByPuuid(puuid) }
+            val ex = shouldThrow<IllegalArgumentException> { gateway.getAccount(FULL_METAL_PUUID) }
 
-            ex.message.toString() shouldContain "Invalid Riot PUUID"
+            ex.message.toString() shouldContain "Invalid Riot account identifier"
         }
 
         "a 404 is a missing account, distinct from a malformed one" {
             val gateway = gatewayOf(MockEngine { respondError(HttpStatusCode.NotFound) })
 
-            shouldThrow<NoSuchElementException> { gateway.getAccountByPuuid(puuid) }
+            shouldThrow<NoSuchElementException> { gateway.getAccount(GameName("Full Metal", "FLAME")) }
         }
 
         "a 403 is a Riot API failure, not the caller's fault" {
             val gateway = gatewayOf(MockEngine { respondError(HttpStatusCode.Forbidden) })
 
-            val ex = shouldThrow<RiotApiException> { gateway.getAccountByPuuid(puuid) }
+            val ex = shouldThrow<RiotApiException> { gateway.getAccount(FULL_METAL_PUUID) }
 
             ex.status shouldBe 403
             ex.retryable shouldBe false
@@ -123,12 +127,12 @@ class RiotAccountGatewayTest :
         "a 429 is reported as retryable" {
             val gateway = gatewayOf(MockEngine { respondError(HttpStatusCode.TooManyRequests) })
 
-            shouldThrow<RiotApiException> { gateway.getAccountByPuuid(puuid) }.retryable shouldBe true
+            shouldThrow<RiotApiException> { gateway.getAccount(FULL_METAL_PUUID) }.retryable shouldBe true
         }
 
         "a 500 is reported as retryable" {
             val gateway = gatewayOf(MockEngine { respondError(HttpStatusCode.InternalServerError) })
 
-            shouldThrow<RiotApiException> { gateway.getAccountByPuuid(puuid) }.retryable shouldBe true
+            shouldThrow<RiotApiException> { gateway.getAccount(FULL_METAL_PUUID) }.retryable shouldBe true
         }
     })
