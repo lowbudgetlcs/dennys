@@ -45,11 +45,11 @@ private fun gatewayOf(engine: MockEngine) =
 private class Recorder {
     var request: HttpRequestData? = null
 
-    fun ok() =
+    fun ok(payload: String = ACCOUNT_PAYLOAD) =
         MockEngine { req ->
             request = req
             respond(
-                ACCOUNT_PAYLOAD,
+                payload,
                 HttpStatusCode.OK,
                 headersOf("Content-Type", ContentType.Application.Json.toString()),
             )
@@ -101,10 +101,35 @@ class RiotAccountGatewayTest :
             account.gameName shouldBe GameName("Full Metal", "FLAME")
         }
 
-        "a 400 is an invalid account identifier" {
+        "a PUUID lookup rejects incomplete or mismatched accounts even when Riot responds with 200" {
+            val payloads =
+                listOf(
+                    """{"puuid":"$FULL_METAL_PUUID","tagLine":"NA1"}""",
+                    """{"puuid":"$FULL_METAL_PUUID","gameName":"After"}""",
+                    ACCOUNT_PAYLOAD.replace("Full Metal", " "),
+                    ACCOUNT_PAYLOAD.replace("FLAME", ""),
+                    ACCOUNT_PAYLOAD.replace(FULL_METAL_PUUID, "p".repeat(78)),
+                )
+            for (payload in payloads) {
+                val gateway = gatewayOf(Recorder().ok(payload))
+                val error = shouldThrow<RiotApiException> { gateway.getAccount(FULL_METAL_PUUID) }
+                error.status shouldBe 200
+                error.retryable shouldBe false
+            }
+        }
+
+        "a 400 for a stored PUUID is a non-retryable upstream failure" {
             val gateway = gatewayOf(MockEngine { respondError(HttpStatusCode.BadRequest) })
 
-            val ex = shouldThrow<IllegalArgumentException> { gateway.getAccount(FULL_METAL_PUUID) }
+            val error = shouldThrow<RiotApiException> { gateway.getAccount(FULL_METAL_PUUID) }
+            error.status shouldBe 400
+            error.retryable shouldBe false
+        }
+
+        "a 400 for a submitted game name is an invalid account identifier" {
+            val gateway = gatewayOf(MockEngine { respondError(HttpStatusCode.BadRequest) })
+
+            val ex = shouldThrow<IllegalArgumentException> { gateway.getAccount(GameName("Full Metal", "FLAME")) }
 
             ex.message.toString() shouldContain "Invalid Riot account identifier"
         }

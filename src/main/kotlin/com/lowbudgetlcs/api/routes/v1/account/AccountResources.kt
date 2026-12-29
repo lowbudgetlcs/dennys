@@ -9,4 +9,10 @@ class AccountResources {
         val parent: AccountResources = AccountResources(),
         val accountId: Int,
     )
+
+    @Resource("{accountId}/refresh")
+    data class Refresh(
+        val parent: AccountResources = AccountResources(),
+        val accountId: Int,
+    )
 }

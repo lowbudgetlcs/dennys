@@ -6,11 +6,11 @@ import com.lowbudgetlcs.gateways.riot.RiotApiException
 
 interface IRiotAccountGateway {
     /**
-     * Returns the Riot account for the given PUUID.
+     * Returns the matching Riot account with a non-blank game name and tag.
      *
-     * @throws IllegalArgumentException if the PUUID is malformed or Riot rejects it (400)
+     * @throws IllegalArgumentException if the PUUID is malformed
      * @throws NoSuchElementException if Riot has no account for the PUUID (404)
-     * @throws RiotApiException for other Riot API failures
+     * @throws RiotApiException if the response is incomplete, mismatched or otherwise unsuccessful
      */
     suspend fun getAccount(puuid: String): RiotAccount
 

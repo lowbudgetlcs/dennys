@@ -3,6 +3,7 @@ package com.lowbudgetlcs.repositories.account
 import com.lowbudgetlcs.domain.account.models.Account
 import com.lowbudgetlcs.domain.account.models.NewAccount
 import com.lowbudgetlcs.domain.account.models.types.AccountId
+import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 
@@ -23,6 +24,11 @@ interface IAccountRepository {
     fun insert(
         newAccount: NewAccount,
         puuid: Puuid,
+    ): Account?
+
+    fun updateGameName(
+        accountId: AccountId,
+        gameName: GameName,
     ): Account?
 
     fun updatePlayerId(

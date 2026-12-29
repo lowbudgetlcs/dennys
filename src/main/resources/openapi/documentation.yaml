@@ -3371,6 +3371,58 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
+  /api/v1/account/{accountId}/refresh:
+    post:
+      summary: Refresh an account's Riot game name and tag
+      description: |
+        Requires: `players:write`
+
+        Looks up the existing account in Riot using its stored identifier.
+        Updates the name and tag together without changing the linked player.
+        No request body is needed. If Riot omits either value or returns a
+        blank value, both stored fields are preserved.
+      operationId: refreshRiotAccount
+      x-required-scope: players:write
+      tags:
+        - Accounts (v1)
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          description: Internal database ID of the Riot account
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The current account, including when the name and tag were unchanged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiotAccountDto"
+              example:
+                id: 1
+                name: "Full Metal"
+                tag: "FLAME"
+                playerId: 7
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Account not found locally or at Riot
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "502":
+          description: Riot returned an incomplete name or tag or another non-retryable error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Riot rate-limited the lookup or returned a temporary server error
+        default:
+          description: Unexpected error
+
 components:
   parameters:
     StatsEventGroupId:

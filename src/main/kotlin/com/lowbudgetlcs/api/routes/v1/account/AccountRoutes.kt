@@ -23,6 +23,10 @@ fun Route.accountRoutesV1(accountService: IAccountService) {
                 val created = accountService.createAccount(dto.toNewAccount())
                 call.respond(HttpStatusCode.Created, created.toDto())
             }
+            post<AccountResources.Refresh> { route ->
+                val refreshed = accountService.refreshAccount(route.accountId.toAccountId())
+                call.respond(HttpStatusCode.OK, refreshed.toDto())
+            }
         }
         requireScope(Scope.PLAYERS_READ) {
             get<AccountResources> {

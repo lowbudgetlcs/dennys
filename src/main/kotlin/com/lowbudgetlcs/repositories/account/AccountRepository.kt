@@ -59,6 +59,22 @@ class AccountRepository(
         return insertedId?.toAccountId()?.let(::getById)
     }
 
+    override fun updateGameName(
+        accountId: AccountId,
+        gameName: GameName,
+    ): Account? {
+        val updatedId =
+            dsl
+                .update(RIOT_ACCOUNTS)
+                .set(RIOT_ACCOUNTS.NAME, gameName.name)
+                .set(RIOT_ACCOUNTS.TAG, gameName.tag)
+                .where(RIOT_ACCOUNTS.ID.eq(accountId.value))
+                .returning(RIOT_ACCOUNTS.ID)
+                .fetchOne()
+                ?.get(RIOT_ACCOUNTS.ID)
+        return updatedId?.toAccountId()?.let(::getById)
+    }
+
     override fun updatePlayerId(
         accountId: AccountId,
         playerId: PlayerId?,

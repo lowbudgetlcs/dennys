@@ -1,15 +1,19 @@
 package services
 
 import com.lowbudgetlcs.domain.account.AccountService
+import com.lowbudgetlcs.domain.account.models.Account
 import com.lowbudgetlcs.domain.account.models.NewAccount
 import com.lowbudgetlcs.domain.account.models.RiotAccount
+import com.lowbudgetlcs.domain.account.models.types.AccountId
 import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.domain.account.models.types.Puuid
+import com.lowbudgetlcs.gateways.riot.RiotApiException
 import com.lowbudgetlcs.gateways.riot.account.IRiotAccountGateway
 import com.lowbudgetlcs.repositories.DatabaseException
 import com.lowbudgetlcs.repositories.account.IAccountRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.StringSpec
+import io.kotest.matchers.shouldBe
 import io.mockk.Called
 import io.mockk.coEvery
 import io.mockk.every
@@ -18,6 +22,31 @@ import io.mockk.verify
 
 class AccountServiceTest :
     StringSpec({
+        "refresh fills a legacy account using its stored PUUID" {
+            val accounts = mockk<IAccountRepository>()
+            val riot = mockk<IRiotAccountGateway>()
+            val account = Account(AccountId(1), Puuid("p".repeat(78)), null, null)
+            val gameName = GameName("Full Metal", "FLAME")
+            every { accounts.getById(account.id) } returns account
+            coEvery { riot.getAccount(account.puuid.value) } returns RiotAccount(account.puuid, gameName)
+            every { accounts.updateGameName(account.id, gameName) } returns account.copy(gameName = gameName)
+
+            AccountService(accounts, riot).refreshAccount(account.id) shouldBe account.copy(gameName = gameName)
+        }
+
+        "refresh propagates gateway failures without writing to the account" {
+            val accounts = mockk<IAccountRepository>()
+            val riot = mockk<IRiotAccountGateway>()
+            val account = Account(AccountId(1), Puuid("p".repeat(78)), null, GameName("Before", "OLD"))
+            every { accounts.getById(account.id) } returns account
+            val service = AccountService(accounts, riot)
+
+            val failure = RiotApiException("Incomplete Riot account", 200)
+            coEvery { riot.getAccount(account.puuid.value) } throws failure
+            shouldThrow<RiotApiException> { service.refreshAccount(account.id) } shouldBe failure
+            verify(exactly = 0) { accounts.updateGameName(account.id, any()) }
+        }
+
         "creating an account preserves the submitted name and tag and uses only Riot's PUUID" {
             val accounts = mockk<IAccountRepository>()
             val riot = mockk<IRiotAccountGateway>()

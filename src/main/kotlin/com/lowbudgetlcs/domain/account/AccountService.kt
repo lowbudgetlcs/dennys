@@ -4,6 +4,7 @@ import com.lowbudgetlcs.domain.account.models.Account
 import com.lowbudgetlcs.domain.account.models.NewAccount
 import com.lowbudgetlcs.domain.account.models.types.AccountId
 import com.lowbudgetlcs.domain.account.models.types.GameName
+import com.lowbudgetlcs.gateways.GatewayException
 import com.lowbudgetlcs.gateways.riot.account.IRiotAccountGateway
 import com.lowbudgetlcs.repositories.DatabaseException
 import com.lowbudgetlcs.repositories.account.IAccountRepository
@@ -31,5 +32,16 @@ class AccountService(
         val puuid = riotAccountGateway.getAccount(GameName(newAccount.name, newAccount.tag)).riotPuuid
         check(accountRepository.getAccountByPuuid(puuid) == null) { "Account already exists." }
         return accountRepository.insert(newAccount, puuid) ?: throw DatabaseException("Failed to create account.")
+    }
+
+    override suspend fun refreshAccount(accountId: AccountId): Account {
+        val account = getAccount(accountId)
+        val gameName =
+            riotAccountGateway.getAccount(account.puuid.value).gameName
+                ?: throw GatewayException("Failed to retrieve the account's game name.")
+        if (account.gameName == gameName) return account
+
+        return accountRepository.updateGameName(accountId, gameName)
+            ?: throw DatabaseException("Failed to refresh account.")
     }
 }

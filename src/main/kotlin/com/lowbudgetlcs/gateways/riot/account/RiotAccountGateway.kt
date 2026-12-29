@@ -26,7 +26,13 @@ class RiotAccountGateway(
 
     override suspend fun getAccount(puuid: String): RiotAccount {
         val url = URLBuilder(accountsUrl).appendPathSegments("by-puuid", puuid.toPuuid().value).build()
-        return fetchAccount(url)
+        val response = fetchAccount(url)
+        val account = response.readAccount()
+        val gameName = account.gameName
+        if (account.riotPuuid.value != puuid || gameName == null || gameName.name.isBlank() || gameName.tag.isBlank()) {
+            throw RiotApiException("Riot did not return a valid name and tag for this account.", response.status.value)
+        }
+        return account
     }
 
     override suspend fun getAccount(gameName: GameName): RiotAccount {
@@ -34,29 +40,32 @@ class RiotAccountGateway(
             URLBuilder(accountsUrl)
                 .appendPathSegments("by-riot-id", gameName.name, gameName.tag, encodeSlash = true)
                 .build()
-        return fetchAccount(url)
+        val response = fetchAccount(url)
+        if (response.status == HttpStatusCode.BadRequest) {
+            throw IllegalArgumentException("Invalid Riot account identifier")
+        }
+        return response.readAccount()
     }
 
-    private suspend fun fetchAccount(url: Url): RiotAccount {
-        val response: HttpResponse =
-            client.get(url) {
-                headers {
-                    append("X-Riot-Token", apiKey)
-                }
-            }
-
-        return when (response.status) {
-            HttpStatusCode.OK -> {
-                logger.debug("Successfully fetched account.")
-                response.body<RiotAccountDto>().toRiotAccount()
-            }
-
-            HttpStatusCode.BadRequest -> throw IllegalArgumentException("Invalid Riot account identifier")
-            HttpStatusCode.NotFound -> throw NoSuchElementException("Riot account not found")
-            else -> {
-                logger.warn("Failed to fetch account from '$url': ${response.status}")
-                throw RiotApiException("Unexpected Riot API error: ${response.status}", response.status.value)
+    private suspend fun fetchAccount(url: Url): HttpResponse =
+        client.get(url) {
+            headers {
+                append("X-Riot-Token", apiKey)
             }
         }
-    }
+
+    private suspend fun HttpResponse.readAccount(): RiotAccount =
+        when (status) {
+            HttpStatusCode.OK ->
+                try {
+                    body<RiotAccountDto>().toRiotAccount()
+                } catch (e: IllegalArgumentException) {
+                    throw RiotApiException("Invalid Riot account response.", status.value, e)
+                }
+            HttpStatusCode.NotFound -> throw NoSuchElementException("Riot account not found")
+            else -> {
+                logger.warn("Failed to fetch Riot account: $status")
+                throw RiotApiException("Unexpected Riot API error: $status", status.value)
+            }
+        }
 }

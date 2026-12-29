@@ -1,5 +1,7 @@
 package routes
 
+import com.lowbudgetlcs.api.dto.auth.ApiPrincipal
+import com.lowbudgetlcs.api.dto.auth.KeyPrincipal
 import com.lowbudgetlcs.api.routes.v1.account.accountRoutesV1
 import com.lowbudgetlcs.api.setupStatusPages
 import com.lowbudgetlcs.domain.account.AccountService
@@ -9,6 +11,9 @@ import com.lowbudgetlcs.domain.account.models.RiotAccount
 import com.lowbudgetlcs.domain.account.models.types.AccountId
 import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.domain.account.models.types.Puuid
+import com.lowbudgetlcs.domain.auth.models.Scope
+import com.lowbudgetlcs.domain.player.models.types.PlayerId
+import com.lowbudgetlcs.gateways.riot.RiotApiException
 import com.lowbudgetlcs.gateways.riot.account.IRiotAccountGateway
 import com.lowbudgetlcs.repositories.account.IAccountRepository
 import io.kotest.core.spec.style.StringSpec
@@ -32,12 +37,13 @@ import kotlinx.serialization.json.Json
 private fun ApplicationTestBuilder.serveAccounts(
     accounts: IAccountRepository,
     riot: IRiotAccountGateway,
+    principal: ApiPrincipal = ADMIN_PRINCIPAL,
 ) {
     install(Resources)
     install(ContentNegotiation) { json() }
     application {
         setupStatusPages()
-        authenticatedRouting(ADMIN_PRINCIPAL) { accountRoutesV1(AccountService(accounts, riot)) }
+        authenticatedRouting(principal) { accountRoutesV1(AccountService(accounts, riot)) }
     }
 }
 
@@ -49,6 +55,52 @@ private suspend fun ApplicationTestBuilder.createAccount(body: String) =
 
 class AccountRouteTest :
     StringSpec({
+        "refresh uses the stored PUUID and returns only public account fields" {
+            val accounts = mockk<IAccountRepository>()
+            val riot = mockk<IRiotAccountGateway>()
+            val account = Account(AccountId(5), Puuid("p".repeat(78)), PlayerId(7), GameName("Before", "OLD"))
+            val gameName = GameName("After", "NEW")
+            val updated = account.copy(gameName = gameName)
+            every { accounts.getById(account.id) } returns account andThen updated
+            coEvery { riot.getAccount(account.puuid.value) } returns RiotAccount(account.puuid, gameName)
+            every { accounts.updateGameName(account.id, gameName) } returns updated
+
+            testApplication {
+                serveAccounts(accounts, riot)
+                val response = client.post("/account/5/refresh")
+                response.status shouldBe HttpStatusCode.OK
+                Json.parseToJsonElement(response.bodyAsText()) shouldBe
+                    Json.parseToJsonElement("""{"id":5,"name":"After","tag":"NEW","playerId":7}""")
+                client.post("/account/5/refresh").status shouldBe HttpStatusCode.OK
+            }
+        }
+
+        "refresh distinguishes missing accounts, incomplete Riot data and temporary failures" {
+            val accounts = mockk<IAccountRepository>()
+            val riot = mockk<IRiotAccountGateway>()
+            val account = Account(AccountId(5), Puuid("p".repeat(78)), null, null)
+            every { accounts.getById(account.id) } returns account
+            every { accounts.getById(AccountId(6)) } returns null
+            coEvery { riot.getAccount(account.puuid.value) } throws NoSuchElementException("Riot account not found")
+
+            testApplication {
+                serveAccounts(accounts, riot)
+                client.post("/account/6/refresh").status shouldBe HttpStatusCode.NotFound
+                client.post("/account/5/refresh").status shouldBe HttpStatusCode.NotFound
+                coEvery { riot.getAccount(account.puuid.value) } throws RiotApiException("Incomplete Riot account", 200)
+                client.post("/account/5/refresh").status shouldBe HttpStatusCode.BadGateway
+                coEvery { riot.getAccount(account.puuid.value) } throws RiotApiException("Unavailable", 503)
+                client.post("/account/5/refresh").status shouldBe HttpStatusCode.ServiceUnavailable
+            }
+        }
+
+        "a read-only key cannot refresh an account" {
+            testApplication {
+                serveAccounts(mockk(), mockk(), KeyPrincipal(1, "app", Scope.READS, 60, false))
+                client.post("/account/5/refresh").status shouldBe HttpStatusCode.Forbidden
+            }
+        }
+
         "creation returns a flat account without the resolved PUUID and rejects duplicates" {
             val accounts = mockk<IAccountRepository>()
             val riot = mockk<IRiotAccountGateway>()

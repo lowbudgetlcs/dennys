@@ -106,4 +106,17 @@ class AccountAndPlayerRepositoryTest :
             fetched.gameName shouldBe GameName("zain", "EUW")
             accountRepo.getByPlayerIds(emptyList()).shouldBeEmpty()
         }
+
+        "refreshing a game name preserves the account identity and player link" {
+            val puuid = Puuid("r".repeat(78))
+            val owner = playerRepo.insert(NewPlayer("owner".toPlayerName())).shouldNotBeNull()
+            val inserted = accountRepo.insert(NewAccount("Before", "OLD"), puuid).shouldNotBeNull()
+            val linked = accountRepo.updatePlayerId(inserted.id, owner.id).shouldNotBeNull()
+            val gameName = GameName("After", "NEW")
+
+            val refreshed = accountRepo.updateGameName(linked.id, gameName)
+
+            refreshed shouldBe linked.copy(gameName = gameName)
+            accountRepo.getAccountByPuuid(puuid) shouldBe refreshed
+        }
     })
