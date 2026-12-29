@@ -4789,9 +4789,11 @@ components:
           type: integer
         name:
           type: string
+          nullable: true
           description: Riot game name
         tag:
           type: string
+          nullable: true
           description: Riot tag without the leading '#'
         playerId:
           type: integer
