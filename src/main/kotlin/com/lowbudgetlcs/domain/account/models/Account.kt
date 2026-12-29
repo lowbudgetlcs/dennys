@@ -8,4 +8,6 @@ data class Account(
     val id: AccountId,
     val puuid: Puuid,
     val playerId: PlayerId?,
+    val name: String? = null,
+    val tag: String? = null,
 )

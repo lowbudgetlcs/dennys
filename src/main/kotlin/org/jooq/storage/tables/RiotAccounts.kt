@@ -91,6 +91,16 @@ open class RiotAccounts(
      */
     val PLAYER_ID: TableField<RiotAccountsRecord, Int?> = createField(DSL.name("player_id"), SQLDataType.INTEGER, this, "")
 
+    /**
+     * The column <code>dennys.riot_accounts.name</code>.
+     */
+    val NAME: TableField<RiotAccountsRecord, String?> = createField(DSL.name("name"), SQLDataType.CLOB, this, "")
+
+    /**
+     * The column <code>dennys.riot_accounts.tag</code>.
+     */
+    val TAG: TableField<RiotAccountsRecord, String?> = createField(DSL.name("tag"), SQLDataType.CLOB, this, "")
+
     private constructor(alias: Name, aliased: Table<RiotAccountsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<RiotAccountsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)
     private constructor(alias: Name, aliased: Table<RiotAccountsRecord>?, where: Condition?): this(alias, null, null, null, aliased, null, where)

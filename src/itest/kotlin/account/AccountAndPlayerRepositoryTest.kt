@@ -55,6 +55,8 @@ class AccountAndPlayerRepositoryTest :
                 accountRepo.insert(
                     NewAccount(
                         puuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC794"),
+                        name = "ruuffian",
+                        tag = "NA1",
                     ),
                 )
                     ?: throw Exception("Failed to insert initial account.")
@@ -81,6 +83,8 @@ class AccountAndPlayerRepositoryTest :
                     NewAccount(
                         puuid = puuid,
                         playerId = player2.id,
+                        name = "zain",
+                        tag = "EUW",
                     ),
                 )
             a.shouldNotBeNull()
@@ -102,8 +106,11 @@ class AccountAndPlayerRepositoryTest :
             val forPlayer = accountRepo.getByPlayerId(player.id)
 
             forPlayer.shouldHaveSize(1)
-            forPlayer.single().id shouldBe account.id
-            forPlayer.single().playerId shouldBe player.id
+            val fetched = forPlayer.single()
+            fetched.id shouldBe account.id
+            fetched.playerId shouldBe player.id
+            fetched.name shouldBe "ruuffian"
+            fetched.tag shouldBe "NA1"
         }
 
         "getByPlayerId does not return another player's accounts." {
@@ -115,8 +122,11 @@ class AccountAndPlayerRepositoryTest :
         }
 
         "getByPlayerIds returns the accounts of every given player, and none for no players." {
-            accountRepo.getByPlayerIds(listOf(player.id, player2.id)).map { it.playerId }.toSet() shouldBe
-                setOf(player.id, player2.id)
+            val accounts = accountRepo.getByPlayerIds(listOf(player.id, player2.id))
+            accounts.map { it.playerId }.toSet() shouldBe setOf(player.id, player2.id)
+            val fetched = accounts.single { it.playerId == player2.id }
+            fetched.name shouldBe "zain"
+            fetched.tag shouldBe "EUW"
             accountRepo.getByPlayerIds(emptyList()).shouldBeEmpty()
         }
     })

@@ -35,6 +35,8 @@ class AccountRepository(
                 .insertInto(RIOT_ACCOUNTS)
                 .set(RIOT_ACCOUNTS.RIOT_PUUID, newAccount.puuid.value)
                 .set(RIOT_ACCOUNTS.PLAYER_ID, newAccount.playerId?.value)
+                .set(RIOT_ACCOUNTS.NAME, newAccount.name)
+                .set(RIOT_ACCOUNTS.TAG, newAccount.tag)
                 .returning(RIOT_ACCOUNTS.ID)
                 .fetchOne()
                 ?.get(RIOT_ACCOUNTS.ID)
@@ -58,17 +60,28 @@ class AccountRepository(
     }
 
     private fun selectAccounts() =
-        dsl.select(RIOT_ACCOUNTS.ID, RIOT_ACCOUNTS.RIOT_PUUID, RIOT_ACCOUNTS.PLAYER_ID).from(RIOT_ACCOUNTS)
+        dsl
+            .select(
+                RIOT_ACCOUNTS.ID,
+                RIOT_ACCOUNTS.RIOT_PUUID,
+                RIOT_ACCOUNTS.PLAYER_ID,
+                RIOT_ACCOUNTS.NAME,
+                RIOT_ACCOUNTS.TAG,
+            ).from(RIOT_ACCOUNTS)
+}
 
-    private fun rowToAccount(row: Record): Account? {
-        val accountId = row[RIOT_ACCOUNTS.ID]?.toAccountId() ?: return null
-        val puuid = row[RIOT_ACCOUNTS.RIOT_PUUID]?.let { Puuid(it) } ?: return null
-        val playerId = row[RIOT_ACCOUNTS.PLAYER_ID]?.let { PlayerId(it) }
+internal fun rowToAccount(row: Record): Account? {
+    val accountId = row[RIOT_ACCOUNTS.ID]?.toAccountId() ?: return null
+    val puuid = row[RIOT_ACCOUNTS.RIOT_PUUID]?.let { Puuid(it) } ?: return null
+    val playerId = row[RIOT_ACCOUNTS.PLAYER_ID]?.let { PlayerId(it) }
+    val name = row[RIOT_ACCOUNTS.NAME]
+    val tag = row[RIOT_ACCOUNTS.TAG]
 
-        return Account(
-            id = accountId,
-            puuid = puuid,
-            playerId = playerId,
-        )
-    }
+    return Account(
+        id = accountId,
+        puuid = puuid,
+        playerId = playerId,
+        name = name,
+        tag = tag,
+    )
 }

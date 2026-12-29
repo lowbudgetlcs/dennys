@@ -27,6 +27,14 @@ open class RiotAccountsRecord() : UpdatableRecordImpl<RiotAccountsRecord>(RiotAc
         set(value): Unit = set(2, value)
         get(): Int? = get(2) as Int?
 
+    open var name: String?
+        set(value): Unit = set(3, value)
+        get(): String? = get(3) as String?
+
+    open var tag: String?
+        set(value): Unit = set(4, value)
+        get(): String? = get(4) as String?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -36,10 +44,12 @@ open class RiotAccountsRecord() : UpdatableRecordImpl<RiotAccountsRecord>(RiotAc
     /**
      * Create a detached, initialised RiotAccountsRecord
      */
-    constructor(id: Int? = null, riotPuuid: String? = null, playerId: Int? = null): this() {
+    constructor(id: Int? = null, riotPuuid: String? = null, playerId: Int? = null, name: String? = null, tag: String? = null): this() {
         this.id = id
         this.riotPuuid = riotPuuid
         this.playerId = playerId
+        this.name = name
+        this.tag = tag
         resetChangedOnNotNull()
     }
 }

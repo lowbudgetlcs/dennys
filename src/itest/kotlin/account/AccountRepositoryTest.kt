@@ -37,12 +37,14 @@ class AccountRepositoryTest :
             repo.getById(AccountId(-1)).shouldBeNull()
         }
 
-        "insert successfully creates an account with a null playerId. This account can be retrieved by getById" {
-            val newAccount = NewAccount(testPuuid)
+        "insert and getById preserve the Riot name and tag on an unlinked account" {
+            val newAccount = NewAccount(testPuuid, name = "Full Metal", tag = "FLAME")
             val inserted = repo.insert(newAccount)
 
             inserted.shouldNotBeNull()
             inserted.puuid shouldBe testPuuid
+            inserted.name shouldBe "Full Metal"
+            inserted.tag shouldBe "FLAME"
             inserted.playerId shouldBe null
 
             val fetched = repo.getById(inserted.id)
@@ -56,12 +58,14 @@ class AccountRepositoryTest :
             }
         }
 
-        "getAll returns all inserted accounts" {
+        "getAll includes accounts without a name or tag before backfill" {
             val puuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC792")
             repo.insert(NewAccount(puuid))
             val all = repo.getAll()
             all.shouldHaveSize(2)
-            all.any { it.puuid == puuid } shouldBe true
+            val unfilled = all.single { it.puuid == puuid }
+            unfilled.name.shouldBeNull()
+            unfilled.tag.shouldBeNull()
         }
 
         "getAccountByPuuid returns correct account" {
@@ -69,5 +73,7 @@ class AccountRepositoryTest :
 
             fetched.shouldNotBeNull()
             fetched.puuid shouldBe testPuuid
+            fetched.name shouldBe "Full Metal"
+            fetched.tag shouldBe "FLAME"
         }
     })
