@@ -2,6 +2,8 @@
 APP_NAME = dennys
 TAG = local
 CONTAINER_NAME = $(APP_NAME)-container
+FRONTEND_PATH ?= $(shell [ -e ./frontend ] && realpath ./frontend || echo ./frontend)
+export FRONTEND_PATH
 
 .PHONY: all clean stop build debug-build run db swagger refresh jooq test dev seed hook format check
 
