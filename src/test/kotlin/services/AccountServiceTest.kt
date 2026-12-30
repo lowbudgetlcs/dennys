@@ -29,7 +29,7 @@ class AccountServiceTest :
             val account = Account(AccountId(1), Puuid("p".repeat(78)), null, null, null)
             val gameName = GameName("Full Metal", "FLAME")
             every { accounts.getById(account.id) } returns account
-            coEvery { riot.getAccount(account.puuid.value) } returns RiotAccount(account.puuid, gameName)
+            coEvery { riot.getByPuuid(account.puuid) } returns RiotAccount(account.puuid, gameName)
             every { accounts.updateGameName(account.id, gameName) } returns account.copy(gameName = gameName)
 
             AccountService(accounts, riot).refreshAccount(account.id) shouldBe account.copy(gameName = gameName)
@@ -42,7 +42,7 @@ class AccountServiceTest :
             val account = Account(AccountId(1), Puuid("p".repeat(78)), null, gameName, Instant.EPOCH)
             val refreshed = account.copy(refreshedAt = Instant.parse("2026-12-28T19:00:00Z"))
             every { accounts.getById(account.id) } returns account
-            coEvery { riot.getAccount(account.puuid.value) } returns RiotAccount(account.puuid, gameName)
+            coEvery { riot.getByPuuid(account.puuid) } returns RiotAccount(account.puuid, gameName)
             every { accounts.updateGameName(account.id, gameName) } returns refreshed
 
             AccountService(accounts, riot).refreshAccount(account.id) shouldBe refreshed
@@ -56,31 +56,32 @@ class AccountServiceTest :
             val service = AccountService(accounts, riot)
 
             val failure = RiotApiException("Incomplete Riot account", 200)
-            coEvery { riot.getAccount(account.puuid.value) } throws failure
+            coEvery { riot.getByPuuid(account.puuid) } throws failure
             shouldThrow<RiotApiException> { service.refreshAccount(account.id) } shouldBe failure
             verify(exactly = 0) { accounts.updateGameName(account.id, any()) }
         }
 
-        "creating an account preserves the submitted name and tag and uses only Riot's PUUID" {
+        "creating an account saves the canonical name, tag and PUUID returned by Riot" {
             val accounts = mockk<IAccountRepository>()
             val riot = mockk<IRiotAccountGateway>()
             val puuid = Puuid("p".repeat(78))
             val gameName = GameName("Full Metal", "FLAME")
             val requested = NewAccount("full metal", "flame")
-            coEvery { riot.getAccount(GameName("full metal", "flame")) } returns RiotAccount(puuid, gameName)
+            coEvery { riot.getByGameName(GameName("full metal", "flame")) } returns RiotAccount(puuid, gameName)
             every { accounts.getAccountByPuuid(puuid) } returns null
             every { accounts.insert(any(), puuid) } returns mockk()
 
             AccountService(accounts, riot).createAccount(requested)
 
-            verify { accounts.insert(requested, puuid) }
+            verify { accounts.insert(NewAccount("Full Metal", "FLAME"), puuid) }
         }
 
         "an existing PUUID is rejected before attempting an insert" {
             val accounts = mockk<IAccountRepository>()
             val riot = mockk<IRiotAccountGateway>()
             val puuid = Puuid("p".repeat(78))
-            coEvery { riot.getAccount(GameName("Renamed", "NA1")) } returns RiotAccount(puuid)
+            val gameName = GameName("Renamed", "NA1")
+            coEvery { riot.getByGameName(gameName) } returns RiotAccount(puuid, gameName)
             every { accounts.getAccountByPuuid(puuid) } returns mockk()
 
             shouldThrow<IllegalStateException> {
@@ -94,7 +95,8 @@ class AccountServiceTest :
             val riot = mockk<IRiotAccountGateway>()
             val puuid = Puuid("p".repeat(78))
             val requested = NewAccount("Full Metal", "FLAME")
-            coEvery { riot.getAccount(GameName("Full Metal", "FLAME")) } returns RiotAccount(puuid)
+            val gameName = GameName("Full Metal", "FLAME")
+            coEvery { riot.getByGameName(gameName) } returns RiotAccount(puuid, gameName)
             every { accounts.getAccountByPuuid(puuid) } returns null
             every { accounts.insert(requested, puuid) } returns null
 
@@ -107,7 +109,7 @@ class AccountServiceTest :
             val accounts = mockk<IAccountRepository>()
             val riot = mockk<IRiotAccountGateway>()
             val gameName = GameName("Unknown", "NA1")
-            coEvery { riot.getAccount(gameName) } throws NoSuchElementException()
+            coEvery { riot.getByGameName(gameName) } throws NoSuchElementException()
 
             shouldThrow<NoSuchElementException> {
                 AccountService(accounts, riot).createAccount(NewAccount("Unknown", "NA1"))

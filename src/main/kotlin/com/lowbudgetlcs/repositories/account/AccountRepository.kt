@@ -14,16 +14,6 @@ import org.jooq.Record
 import org.jooq.impl.DSL
 import org.jooq.storage.tables.references.RIOT_ACCOUNTS
 
-internal val ACCOUNT_FIELDS =
-    listOf(
-        RIOT_ACCOUNTS.ID,
-        RIOT_ACCOUNTS.RIOT_PUUID,
-        RIOT_ACCOUNTS.PLAYER_ID,
-        RIOT_ACCOUNTS.NAME,
-        RIOT_ACCOUNTS.TAG,
-        RIOT_ACCOUNTS.LAST_REFRESHED_AT,
-    )
-
 class AccountRepository(
     private val dsl: DSLContext,
 ) : IAccountRepository {
@@ -96,22 +86,29 @@ class AccountRepository(
 
     private fun selectAccounts() =
         dsl
-            .select(ACCOUNT_FIELDS)
+            .select(
+                RIOT_ACCOUNTS.ID,
+                RIOT_ACCOUNTS.RIOT_PUUID,
+                RIOT_ACCOUNTS.PLAYER_ID,
+                RIOT_ACCOUNTS.NAME,
+                RIOT_ACCOUNTS.TAG,
+                RIOT_ACCOUNTS.LAST_REFRESHED_AT,
+            )
             .from(RIOT_ACCOUNTS)
-}
 
-internal fun rowToAccount(row: Record): Account? {
-    val accountId = row[RIOT_ACCOUNTS.ID]?.toAccountId() ?: return null
-    val puuid = row[RIOT_ACCOUNTS.RIOT_PUUID]?.toPuuid() ?: return null
-    val playerId = row[RIOT_ACCOUNTS.PLAYER_ID]?.toPlayerId()
-    val gameName = GameName.fromNullable(row[RIOT_ACCOUNTS.NAME], row[RIOT_ACCOUNTS.TAG])
-    val refreshedAt = row[RIOT_ACCOUNTS.LAST_REFRESHED_AT]
+    private fun rowToAccount(row: Record): Account? {
+        val accountId = row[RIOT_ACCOUNTS.ID]?.toAccountId() ?: return null
+        val puuid = row[RIOT_ACCOUNTS.RIOT_PUUID]?.toPuuid() ?: return null
+        val playerId = row[RIOT_ACCOUNTS.PLAYER_ID]?.toPlayerId()
+        val gameName = GameName.fromNullable(row[RIOT_ACCOUNTS.NAME], row[RIOT_ACCOUNTS.TAG])
+        val refreshedAt = row[RIOT_ACCOUNTS.LAST_REFRESHED_AT]
 
-    return Account(
-        id = accountId,
-        puuid = puuid,
-        playerId = playerId,
-        gameName = gameName,
-        refreshedAt = refreshedAt,
-    )
+        return Account(
+            id = accountId,
+            puuid = puuid,
+            playerId = playerId,
+            gameName = gameName,
+            refreshedAt = refreshedAt,
+        )
+    }
 }

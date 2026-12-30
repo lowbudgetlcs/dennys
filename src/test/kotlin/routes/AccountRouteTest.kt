@@ -67,7 +67,7 @@ class AccountRouteTest :
             val gameName = GameName("After", "NEW")
             val updated = account.copy(gameName = gameName, refreshedAt = Instant.parse("2026-12-28T19:00:00Z"))
             every { accounts.getById(account.id) } returns account andThen updated
-            coEvery { riot.getAccount(account.puuid.value) } returns RiotAccount(account.puuid, gameName)
+            coEvery { riot.getByPuuid(account.puuid) } returns RiotAccount(account.puuid, gameName)
             every { accounts.updateGameName(account.id, gameName) } returns updated
 
             testApplication {
@@ -88,15 +88,15 @@ class AccountRouteTest :
             val account = Account(AccountId(5), Puuid("p".repeat(78)), null, null, null)
             every { accounts.getById(account.id) } returns account
             every { accounts.getById(AccountId(6)) } returns null
-            coEvery { riot.getAccount(account.puuid.value) } throws NoSuchElementException("Riot account not found")
+            coEvery { riot.getByPuuid(account.puuid) } throws NoSuchElementException("Riot account not found")
 
             testApplication {
                 serveAccounts(accounts, riot)
                 client.post("/account/6/refresh").status shouldBe HttpStatusCode.NotFound
                 client.post("/account/5/refresh").status shouldBe HttpStatusCode.NotFound
-                coEvery { riot.getAccount(account.puuid.value) } throws RiotApiException("Incomplete Riot account", 200)
+                coEvery { riot.getByPuuid(account.puuid) } throws RiotApiException("Incomplete Riot account", 200)
                 client.post("/account/5/refresh").status shouldBe HttpStatusCode.BadGateway
-                coEvery { riot.getAccount(account.puuid.value) } throws RiotApiException("Unavailable", 503)
+                coEvery { riot.getByPuuid(account.puuid) } throws RiotApiException("Unavailable", 503)
                 client.post("/account/5/refresh").status shouldBe HttpStatusCode.ServiceUnavailable
             }
         }
@@ -113,7 +113,7 @@ class AccountRouteTest :
             val riot = mockk<IRiotAccountGateway>()
             val puuid = Puuid("p".repeat(78))
             val gameName = GameName("Full Metal", "FLAME")
-            coEvery { riot.getAccount(gameName) } returns RiotAccount(puuid)
+            coEvery { riot.getByGameName(gameName) } returns RiotAccount(puuid, gameName)
             val account = Account(AccountId(1), puuid, null, gameName, refreshedAt = null)
             every { accounts.getAccountByPuuid(puuid) } returns null andThen account
             every { accounts.insert(NewAccount("Full Metal", "FLAME"), puuid) } returns account

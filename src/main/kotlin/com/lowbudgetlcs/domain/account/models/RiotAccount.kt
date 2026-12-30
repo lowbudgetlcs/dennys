@@ -5,5 +5,5 @@ import com.lowbudgetlcs.domain.account.models.types.Puuid
 
 data class RiotAccount(
     val riotPuuid: Puuid,
-    val gameName: GameName? = null,
+    val gameName: GameName,
 )
