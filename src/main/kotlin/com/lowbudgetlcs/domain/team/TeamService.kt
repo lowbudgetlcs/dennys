@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.domain.team
 
+import com.lowbudgetlcs.domain.ConflictException
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.Player
 import com.lowbudgetlcs.domain.player.models.toPlayerWithAccounts
@@ -51,6 +52,7 @@ class TeamService(
         return team.toTeamWithPlayers(
             eventId,
             roster.map { it.toPlayerWithAccounts(accountsByPlayer[it.id].orEmpty()) },
+            teamRepository.getCaptainId(id, eventId),
         )
     }
 
@@ -74,11 +76,28 @@ class TeamService(
         logger.debug("Removing player '$playerId' from team '$teamId'...")
         getTeamInEvent(teamId, eventId)
         getPlayer(playerId)
-        if (!teamRepository.endPlayerTeamLink(teamId, eventId, playerId)) {
-            throw NoSuchElementException(
-                "Player '${playerId.value}' is not on this team's roster in event '${eventId.value}'.",
-            )
-        }
+        val removed =
+            teamRepository.endPlayerTeamLink(teamId, eventId, playerId) { captainId ->
+                if (captainId == playerId) {
+                    throw ConflictException(
+                        "Player '${playerId.value}' is this team's captain. Make another player captain first.",
+                        reason = "CAPTAIN_REQUIRES_REPLACEMENT",
+                    )
+                }
+            }
+        if (!removed) throw notOnRoster(playerId, eventId)
+        return getTeamWithPlayers(teamId, eventId)
+    }
+
+    override fun setCaptain(
+        playerId: PlayerId,
+        teamId: TeamId,
+        eventId: EventId,
+    ): TeamWithPlayers {
+        logger.debug("Making player '$playerId' captain of team '$teamId'...")
+        getTeamInEvent(teamId, eventId)
+        getPlayer(playerId)
+        if (!teamRepository.setCaptain(teamId, eventId, playerId)) throw notOnRoster(playerId, eventId)
         return getTeamWithPlayers(teamId, eventId)
     }
 
@@ -111,6 +130,11 @@ class TeamService(
         val player = playerRepository.getById(id) ?: throw NoSuchElementException("Player '${id.value}' not found.")
         return player
     }
+
+    private fun notOnRoster(
+        playerId: PlayerId,
+        eventId: EventId,
+    ) = NoSuchElementException("Player '${playerId.value}' is not on this team's roster in event '${eventId.value}'.")
 
     private fun getTeamInEvent(
         id: TeamId,

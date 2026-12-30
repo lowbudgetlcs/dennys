@@ -96,8 +96,8 @@ class TeamAndEventRepositoryTest :
             teamRepo.insertPlayerTeamLink(team.id, season2.id, player.id) {}
             teamRepo.getByPlayerId(player.id) shouldBe listOf(team)
 
-            teamRepo.endPlayerTeamLink(team.id, season2.id, player.id) shouldBe true
-            teamRepo.endPlayerTeamLink(team.id, season2.id, player.id) shouldBe false
+            teamRepo.endPlayerTeamLink(team.id, season2.id, player.id) {} shouldBe true
+            teamRepo.endPlayerTeamLink(team.id, season2.id, player.id) {} shouldBe false
             playerRepo.getRoster(team.id, season1.id) shouldBe listOf(player)
         }
 

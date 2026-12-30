@@ -11,6 +11,7 @@ import com.lowbudgetlcs.domain.event.models.toRiotTournamentId
 import com.lowbudgetlcs.domain.event.models.types.EventStage
 import com.lowbudgetlcs.domain.event.models.types.EventStatus
 import com.lowbudgetlcs.domain.history.IHistoryService
+import com.lowbudgetlcs.domain.history.models.CaptainStint
 import com.lowbudgetlcs.domain.history.models.HistoryEntry
 import com.lowbudgetlcs.domain.history.models.PlayedGame
 import com.lowbudgetlcs.domain.history.models.PlayedSeries
@@ -66,7 +67,15 @@ private val SEASON =
                 eventStages = setOf(EventStage.REGULAR_SEASON),
             ),
         team = TEAM,
-        roster = listOf(RosterMember(PlayerId(7), PlayerName("ruuffian"), JOINED)),
+        roster =
+            listOf(
+                RosterMember(
+                    PlayerId(7),
+                    PlayerName("ruuffian"),
+                    JOINED,
+                    captainStints = listOf(CaptainStint(JOINED, null)),
+                ),
+            ),
         series =
             listOf(
                 PlayedSeries(
@@ -121,7 +130,8 @@ class HistoryRouteTest :
                 entry["joinedAt"].toString() shouldBe "\"2026-08-11T00:00:00Z\""
                 entry["leftAt"].toString() shouldBe "null"
                 entry["roster"].toString() shouldBe
-                    """[{"id":7,"name":"ruuffian","joinedAt":"2026-08-11T00:00:00Z","leftAt":null}]"""
+                    """[{"id":7,"name":"ruuffian","joinedAt":"2026-08-11T00:00:00Z","leftAt":null,""" +
+                    """"captainStints":[{"startedAt":"2026-08-11T00:00:00Z","endedAt":null}]}]"""
                 val series = entry["series"]!!.jsonArray.single().jsonObject
                 series["winnerTeamId"].toString() shouldBe "45"
                 series["games"]!!.jsonArray.size shouldBe 1

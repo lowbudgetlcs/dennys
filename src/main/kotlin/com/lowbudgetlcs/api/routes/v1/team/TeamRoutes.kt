@@ -25,6 +25,7 @@ import io.ktor.server.resources.delete
 import io.ktor.server.resources.get
 import io.ktor.server.resources.patch
 import io.ktor.server.resources.post
+import io.ktor.server.resources.put
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.route
@@ -76,6 +77,13 @@ fun Route.teamRoutesV1(
                 logger.debug(dto.toString())
                 val teamId = route.teamId.toTeamId()
                 val team = teamService.addPlayerToTeam(dto.playerId.toPlayerId(), teamId, dto.eventId.toEventId())
+                call.respond(team.toDto())
+            }
+            put<TeamResources.ByIdCaptain> { route ->
+                val dto = call.receive<TeamPlayerLinkRequestDto>()
+                logger.debug(dto.toString())
+                val teamId = route.teamId.toTeamId()
+                val team = teamService.setCaptain(dto.playerId.toPlayerId(), teamId, dto.eventId.toEventId())
                 call.respond(team.toDto())
             }
             delete<TeamResources.ByIdPlayersById> { route ->

@@ -155,6 +155,7 @@ class TeamServiceTest :
             every { teamRepo.isInEvent(team.id, eventId) } returns true
             every { playerRepo.getRoster(team.id, eventId) } returns listOf(linked, unlinked)
             every { accountRepo.getByPlayerIds(listOf(linked.id, unlinked.id)) } returns listOf(account)
+            every { teamRepo.getCaptainId(team.id, eventId) } returns null
 
             service.getTeamWithPlayers(team.id, eventId).players.map { it.id to it.accounts } shouldContainExactly
                 listOf(linked.id to listOf(account), unlinked.id to emptyList())
@@ -170,6 +171,7 @@ class TeamServiceTest :
             shouldThrow<NoSuchElementException> { service.getTeamWithPlayers(team.id, eventId) }
             shouldThrow<NoSuchElementException> { service.addPlayerToTeam(PlayerId(1), team.id, eventId) }
             shouldThrow<NoSuchElementException> { service.removePlayerFromTeam(PlayerId(1), team.id, eventId) }
+            shouldThrow<NoSuchElementException> { service.setCaptain(PlayerId(1), team.id, eventId) }
         }
 
         "removing a player who is not on the roster is not found" {
@@ -179,7 +181,7 @@ class TeamServiceTest :
             every { teamRepo.getById(team.id) } returns team
             every { teamRepo.isInEvent(team.id, eventId) } returns true
             every { playerRepo.getById(player.id) } returns player
-            every { teamRepo.endPlayerTeamLink(team.id, eventId, player.id) } returns false
+            every { teamRepo.endPlayerTeamLink(team.id, eventId, player.id, any()) } returns false
 
             shouldThrow<NoSuchElementException> { service.removePlayerFromTeam(player.id, team.id, eventId) }
         }

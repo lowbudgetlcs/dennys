@@ -62,8 +62,31 @@ interface ITeamRepository {
         check: (List<RosterStint>) -> Unit,
     )
 
-    /** Ends the player's active stint, keeping it as history. @return false if they weren't on the roster. */
+    /**
+     * Ends the player's active stint, keeping it as history. [check] gets the team's captain in the event and throws
+     * to refuse; the captaincy can't change until the stint has ended.
+     *
+     * @return false if they weren't on the roster.
+     */
     fun endPlayerTeamLink(
+        teamId: TeamId,
+        eventId: EventId,
+        playerId: PlayerId,
+        check: (captainId: PlayerId?) -> Unit,
+    ): Boolean
+
+    fun getCaptainId(
+        teamId: TeamId,
+        eventId: EventId,
+    ): PlayerId?
+
+    /**
+     * Makes a player the team's captain in an event and ends the previous captain's stint. Does nothing if they are
+     * already the captain.
+     *
+     * @return false if they aren't on the roster.
+     */
+    fun setCaptain(
         teamId: TeamId,
         eventId: EventId,
         playerId: PlayerId,

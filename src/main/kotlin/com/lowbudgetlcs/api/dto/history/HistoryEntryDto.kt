@@ -31,6 +31,15 @@ data class RosterMemberDto(
     val joinedAt: Instant?,
     @Serializable(with = InstantSerializer::class)
     val leftAt: Instant?,
+    val captainStints: List<CaptainStintDto>,
+)
+
+@Serializable
+data class CaptainStintDto(
+    @Serializable(with = InstantSerializer::class)
+    val startedAt: Instant,
+    @Serializable(with = InstantSerializer::class)
+    val endedAt: Instant?,
 )
 
 @Serializable

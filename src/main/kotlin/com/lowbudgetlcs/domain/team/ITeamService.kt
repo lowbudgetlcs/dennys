@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.domain.team
 
+import com.lowbudgetlcs.domain.ConflictException
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.team.models.NewTeam
@@ -33,7 +34,15 @@ interface ITeamService {
         eventId: EventId,
     ): TeamWithPlayers
 
+    /** @throws ConflictException with reason `CAPTAIN_REQUIRES_REPLACEMENT` if the player is the captain. */
     fun removePlayerFromTeam(
+        playerId: PlayerId,
+        teamId: TeamId,
+        eventId: EventId,
+    ): TeamWithPlayers
+
+    /** Assigns the team's captain in one event, replacing any current one. The player must be on that roster. */
+    fun setCaptain(
         playerId: PlayerId,
         teamId: TeamId,
         eventId: EventId,

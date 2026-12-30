@@ -5,6 +5,7 @@ package org.jooq.storage.tables.references
 
 
 import org.jooq.storage.tables.AppKeys
+import org.jooq.storage.tables.CaptainStints
 import org.jooq.storage.tables.EventGroups
 import org.jooq.storage.tables.Events
 import org.jooq.storage.tables.GameResults
@@ -30,6 +31,11 @@ import org.jooq.storage.tables.Users
  * The table <code>dennys.app_keys</code>.
  */
 val APP_KEYS: AppKeys = AppKeys.APP_KEYS
+
+/**
+ * The table <code>dennys.captain_stints</code>.
+ */
+val CAPTAIN_STINTS: CaptainStints = CaptainStints.CAPTAIN_STINTS
 
 /**
  * The table <code>dennys.event_groups</code>.

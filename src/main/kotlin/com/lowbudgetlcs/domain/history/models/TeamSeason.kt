@@ -24,6 +24,13 @@ data class RosterMember(
     val name: PlayerName,
     val joinedAt: Instant? = null,
     val leftAt: Instant? = null,
+    val captainStints: List<CaptainStint> = emptyList(),
+)
+
+/** One spell as captain. [endedAt] is null while it is active. */
+data class CaptainStint(
+    val startedAt: Instant,
+    val endedAt: Instant?,
 )
 
 data class PlayedSeries(

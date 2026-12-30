@@ -19,7 +19,14 @@ fun HistoryEntry.toDto(): HistoryEntryDto =
         series = season.series.map { it.toDto() },
     )
 
-fun RosterMember.toDto(): RosterMemberDto = RosterMemberDto(id.value, name.value, joinedAt, leftAt)
+fun RosterMember.toDto(): RosterMemberDto =
+    RosterMemberDto(
+        id = id.value,
+        name = name.value,
+        joinedAt = joinedAt,
+        leftAt = leftAt,
+        captainStints = captainStints.map { CaptainStintDto(it.startedAt, it.endedAt) },
+    )
 
 fun PlayedSeries.toDto(): HistorySeriesDto =
     HistorySeriesDto(
