@@ -8,7 +8,6 @@ testcontainers = "2.0.2"
 koin = "4.1.1"
 hikaricp = "5.1.0"
 postgres = "42.7.7"
-hoplite = "2.9.0"
 mockk = "1.14.9"
 kotlinx-coroutines = "1.10.2"
 slf4j = "2.0.17"
@@ -63,8 +62,6 @@ jooq-codegen = { group = "org.jooq", name = "jooq-codegen", version.ref = "jooq"
 hikari-core = { group = "com.zaxxer", name = "HikariCP", version.ref = "hikaricp" }
 # postgres
 postgresql-core = { group = "org.postgresql", name = "postgresql", version.ref = "postgres" }
-# hoplite
-hoplite-core = { group = "com.sksamuel.hoplite", name = "hoplite-core", version.ref = "hoplite" }
 # kotest
 kotest-runner = { group = "io.kotest", name = "kotest-runner-junit5", version.ref = "kotest" }
 kotest-assertions = { group = "io.kotest", name = "kotest-assertions-core", version.ref = "kotest" }

@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.domain.user
 
+import com.lowbudgetlcs.config.Masked
 import com.lowbudgetlcs.domain.InvalidRequestException
 import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.auth.requireValidPassword
@@ -11,7 +12,6 @@ import com.lowbudgetlcs.hashing.IHasher
 import com.lowbudgetlcs.repositories.DatabaseException
 import com.lowbudgetlcs.repositories.session.ISessionRepository
 import com.lowbudgetlcs.repositories.user.IUserRepository
-import com.sksamuel.hoplite.Masked
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 

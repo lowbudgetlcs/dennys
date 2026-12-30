@@ -10,7 +10,15 @@ services:
       - ${FRONTEND_PATH:-./frontend}:/frontend
     ports:
       - "127.0.0.1:9292:9292"
-    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://db:5432/postgres?user=postgres&prepareThreshold=0}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-admin}
+      RIOT_USE_STUBS: ${RIOT_USE_STUBS:-true}
+      RIOT_PROVIDER_ID: ${RIOT_PROVIDER_ID:-1}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    env_file:
+      - path: .env
+        required: false
     depends_on:
       db:
         condition: service_healthy

@@ -1,5 +1,6 @@
 package routes
 
+import com.lowbudgetlcs.config.Masked
 import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.user.UserService
 import com.lowbudgetlcs.domain.user.models.NewUser
@@ -9,7 +10,6 @@ import com.lowbudgetlcs.domain.user.models.toUsername
 import com.lowbudgetlcs.hashing.IHasher
 import com.lowbudgetlcs.repositories.session.ISessionRepository
 import com.lowbudgetlcs.repositories.user.IUserRepository
-import com.sksamuel.hoplite.Masked
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain

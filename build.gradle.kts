@@ -127,7 +127,6 @@ dependencies {
     implementation(libs.bundles.database)
     implementation(libs.bundles.server.logging)
     implementation(libs.hikari.core)
-    implementation(libs.hoplite.core)
     implementation(libs.argon2.nolibs)
     implementation(libs.snakeyaml.engine)
 

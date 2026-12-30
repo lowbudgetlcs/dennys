@@ -1,9 +1,9 @@
 package com.lowbudgetlcs.domain.auth
 
+import com.lowbudgetlcs.config.Masked
 import com.lowbudgetlcs.domain.user.models.User
 import com.lowbudgetlcs.domain.user.models.types.UserId
 import com.lowbudgetlcs.domain.user.models.types.Username
-import com.sksamuel.hoplite.Masked
 
 interface IAuthService {
     /** Starts a session and returns its token, the only time the raw value exists outside the cookie. */

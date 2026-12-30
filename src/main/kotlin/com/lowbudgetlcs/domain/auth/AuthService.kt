@@ -1,5 +1,6 @@
 package com.lowbudgetlcs.domain.auth
 
+import com.lowbudgetlcs.config.Masked
 import com.lowbudgetlcs.domain.auth.models.Session
 import com.lowbudgetlcs.domain.user.models.User
 import com.lowbudgetlcs.domain.user.models.types.UserId
@@ -7,7 +8,6 @@ import com.lowbudgetlcs.domain.user.models.types.Username
 import com.lowbudgetlcs.hashing.IHasher
 import com.lowbudgetlcs.repositories.session.ISessionRepository
 import com.lowbudgetlcs.repositories.user.IUserRepository
-import com.sksamuel.hoplite.Masked
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers

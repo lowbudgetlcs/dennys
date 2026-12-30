@@ -89,7 +89,7 @@ fun Application.module() {
     }
     serve()
     // The tournament stub has no games-by-code, so there is nothing to poll.
-    if (!get<RiotConfig>().usestubs) startRiotPolling()
+    if (!get<RiotConfig>().useStubs) startRiotPolling()
     logger.info("🍽️ Denny's is open! Ready to serve requests. 🚀")
 }
 

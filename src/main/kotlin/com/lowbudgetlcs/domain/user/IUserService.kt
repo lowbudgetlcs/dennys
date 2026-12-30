@@ -1,10 +1,10 @@
 package com.lowbudgetlcs.domain.user
 
+import com.lowbudgetlcs.config.Masked
 import com.lowbudgetlcs.domain.auth.models.Role
 import com.lowbudgetlcs.domain.user.models.User
 import com.lowbudgetlcs.domain.user.models.types.UserId
 import com.lowbudgetlcs.domain.user.models.types.Username
-import com.sksamuel.hoplite.Masked
 
 /** Admin management of human accounts. Self-service lives in the auth service. */
 interface IUserService {

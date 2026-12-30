@@ -51,6 +51,7 @@
         <li><a href="#installation">Installation</a></li>
       </ul>
     </li>
+    <li><a href="#configuration">Configuration</a></li>
     <li><a href="#development-notes">Usage</a></li>
     <li><a href="#roadmap">Roadmap</a></li>
     <li><a href="#contributing">Contributing</a></li>
@@ -126,6 +127,38 @@ If you are using the [Nix Package Manager](https://github.com/NixOS/nix), there 
    ```
 This will also create, instantiate, and run a a local postgres database. See the
 lblcs/ repo for data seeding.
+
+<p align="right">(<a href="#readme-top">back to top</a>)</p>
+
+
+
+<!-- CONFIGURATION -->
+## Configuration
+
+Configuration is read from environment variables. Local values are set in `compose.yml` and can be overridden with a `.env` file.
+
+### Application
+
+| Variable | Type | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | `String` | PostgreSQL JDBC connection URL |
+| `DATABASE_PASSWORD` | `String` | PostgreSQL password |
+| `RIOT_USE_STUBS` | `Boolean` | Use Riot tournament stub endpoints |
+| `RIOT_API_KEY` | `String` | Riot API token |
+| `RIOT_PROVIDER_ID` | `Int` | Riot tournament provider ID |
+| `COOKIE_SECURE` | `Boolean` | Set the `Secure` flag on session cookies |
+| `ADMIN_USERNAME` | `String` | Initial admin username seeded on an empty database |
+| `ADMIN_PASSWORD` | `String` | Initial admin password seeded on an empty database |
+
+### Logging
+
+| Variable | Description |
+| --- | --- |
+| `ROOT_LOG_LEVEL` | Root Logback level |
+| `NETTY_LOG_LEVEL` | `io.netty` logger level |
+| `KTOR_LOG_LEVEL` | `io.ktor.server` logger level |
+| `JOOQ_LOG_LEVEL` | `org.jooq.tools` and `org.jooq.impl` logger level |
+| `HIKARI_LOG_LEVEL` | `com.zaxxer.hikari` logger level |
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 

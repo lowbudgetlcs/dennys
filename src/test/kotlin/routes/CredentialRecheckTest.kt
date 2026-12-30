@@ -6,6 +6,7 @@ import com.lowbudgetlcs.api.setupAuth
 import com.lowbudgetlcs.api.setupSessions
 import com.lowbudgetlcs.api.setupStatusPages
 import com.lowbudgetlcs.config.CookieConfig
+import com.lowbudgetlcs.config.Masked
 import com.lowbudgetlcs.domain.auth.AppKeyService
 import com.lowbudgetlcs.domain.auth.IAppKeyService
 import com.lowbudgetlcs.domain.auth.IAuthService
@@ -18,7 +19,6 @@ import com.lowbudgetlcs.domain.user.models.toUsername
 import com.lowbudgetlcs.domain.user.models.types.UserId
 import com.lowbudgetlcs.domain.user.models.types.Username
 import com.lowbudgetlcs.hashing.Sha256Hasher
-import com.sksamuel.hoplite.Masked
 import io.kotest.core.spec.style.StringSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
