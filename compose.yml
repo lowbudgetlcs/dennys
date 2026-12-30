@@ -7,7 +7,7 @@ services:
     image: dennys:local
     container_name: dennys-container
     volumes:
-      - ./frontend:/frontend
+      - ${FRONTEND_PATH:-./frontend}:/frontend
     ports:
       - "127.0.0.1:9292:9292"
     env_file: .env
@@ -34,16 +34,6 @@ services:
       interval: 5s 
       timeout: 10s
       retries: 3
-
-  swagger-editor:
-    container_name: swagger
-    image: swaggerapi/swagger-editor
-    ports: 
-      - "127.0.0.1:80:8080"
-    volumes:
-      - ./docker/swaggerEditor/openapi.yaml:/spec/openapi.yaml
-    environment:
-      SWAGGER_FILE: /spec/openapi.yaml
 
 volumes:
   dennys-data:

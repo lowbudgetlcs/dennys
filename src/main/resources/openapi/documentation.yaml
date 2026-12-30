@@ -4437,6 +4437,7 @@ components:
         - endDate
         - status
         - eventStages
+        - description
       properties:
         name:
           type: string
