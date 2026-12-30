@@ -2,8 +2,10 @@
 APP_NAME = dennys
 TAG = local
 CONTAINER_NAME = $(APP_NAME)-container
+FRONTEND_PATH ?= $(realpath ./frontend)
+export FRONTEND_PATH
 
-.PHONY: all clean stop build debug-build run db swagger refresh jooq test dev seed hook format check
+.PHONY: all clean stop build debug-build run db refresh jooq test dev seed hook format check
 
 # Build and run by default
 all: build run
@@ -40,9 +42,6 @@ drop:
 # Start database
 db:
 	docker compose up db 
-
-swag:
-	docker compose up swagger-editor
 
 # A full refresh. WARNING: Deletes all data stored in the postgres data volume
 refresh: clean drop build run
