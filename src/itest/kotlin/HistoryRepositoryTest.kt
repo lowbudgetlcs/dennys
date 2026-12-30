@@ -162,8 +162,10 @@ class HistoryRepositoryTest :
             mover = players.insert(NewPlayer("mover".toPlayerName()))!!.id
             substitute = players.insert(NewPlayer("substitute".toPlayerName()))!!.id
             val accounts = AccountRepository(dsl)
-            accounts.insert(NewAccount(Puuid(MOVER_PUUID), mover))
-            accounts.insert(NewAccount(Puuid(SUB_PUUID), substitute))
+            val moverAccount = accounts.insert(NewAccount("mover", "NA1"), Puuid(MOVER_PUUID))!!
+            val subAccount = accounts.insert(NewAccount("substitute", "NA1"), Puuid(SUB_PUUID))!!
+            accounts.updatePlayerId(moverAccount.id, mover)
+            accounts.updatePlayerId(subAccount.id, substitute)
 
             rosters.addPlayerToTeam(mover, a.id, season)
             beforeMove = play("NA1_1", bluePuuid = MOVER_PUUID, redPuuid = SUB_PUUID)

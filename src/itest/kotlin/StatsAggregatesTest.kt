@@ -156,7 +156,9 @@ class StatsAggregatesTest :
             fun player(name: String): Player {
                 val player =
                     players.insert(NewPlayer(name.toPlayerName())) ?: throw Exception("Failed to insert player.")
-                accounts.insert(NewAccount(Puuid(name.first().toString().repeat(78)), player.id))
+                val puuid = Puuid(name.first().toString().repeat(78))
+                val account = accounts.insert(NewAccount(name, "NA1"), puuid)!!
+                accounts.updatePlayerId(account.id, player.id)
                 return player
             }
             veteran = player("Veteran")

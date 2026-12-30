@@ -2,12 +2,12 @@ package account
 
 import com.lowbudgetlcs.domain.account.models.Account
 import com.lowbudgetlcs.domain.account.models.NewAccount
+import com.lowbudgetlcs.domain.account.models.types.GameName
 import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.domain.player.models.NewPlayer
 import com.lowbudgetlcs.domain.player.models.Player
 import com.lowbudgetlcs.domain.player.models.toPlayerId
 import com.lowbudgetlcs.domain.player.models.toPlayerName
-import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.repositories.account.AccountRepository
 import com.lowbudgetlcs.repositories.player.PlayerRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -53,9 +53,8 @@ class AccountAndPlayerRepositoryTest :
             ) ?: throw Exception("Failed to insert initial player2.")
             account =
                 accountRepo.insert(
-                    NewAccount(
-                        puuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC794"),
-                    ),
+                    NewAccount("ruuffian", "NA1"),
+                    Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC794"),
                 )
                     ?: throw Exception("Failed to insert initial account.")
         }
@@ -74,26 +73,10 @@ class AccountAndPlayerRepositoryTest :
             }
         }
 
-        "Inserting an account with a valid playerId succeeds." {
+        "A newly inserted account can be linked to a player." {
             val puuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC791")
-            val a =
-                accountRepo.insert(
-                    NewAccount(
-                        puuid = puuid,
-                        playerId = player2.id,
-                    ),
-                )
-            a.shouldNotBeNull()
-            a.playerId.shouldNotBeNull()
-            a.playerId shouldBe player2.id
-        }
-
-        "Inserting an account with an invalid playerId fails." {
-            val puuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC792")
-            val id = PlayerId(-1)
-            shouldThrow<IntegrityConstraintViolationException> {
-                accountRepo.insert(NewAccount(puuid, id))
-            }
+            val inserted = accountRepo.insert(NewAccount("zain", "EUW"), puuid).shouldNotBeNull()
+            accountRepo.updatePlayerId(inserted.id, player2.id)?.playerId shouldBe player2.id
         }
 
         // Runs on the state the cases above leave behind: account (…794) belongs to player, and
@@ -102,8 +85,10 @@ class AccountAndPlayerRepositoryTest :
             val forPlayer = accountRepo.getByPlayerId(player.id)
 
             forPlayer.shouldHaveSize(1)
-            forPlayer.single().id shouldBe account.id
-            forPlayer.single().playerId shouldBe player.id
+            val fetched = forPlayer.single()
+            fetched.id shouldBe account.id
+            fetched.playerId shouldBe player.id
+            fetched.gameName shouldBe GameName("ruuffian", "NA1")
         }
 
         "getByPlayerId does not return another player's accounts." {
@@ -115,8 +100,29 @@ class AccountAndPlayerRepositoryTest :
         }
 
         "getByPlayerIds returns the accounts of every given player, and none for no players." {
-            accountRepo.getByPlayerIds(listOf(player.id, player2.id)).map { it.playerId }.toSet() shouldBe
-                setOf(player.id, player2.id)
+            val accounts = accountRepo.getByPlayerIds(listOf(player.id, player2.id))
+            accounts.map { it.playerId }.toSet() shouldBe setOf(player.id, player2.id)
+            val fetched = accounts.single { it.playerId == player2.id }
+            fetched.gameName shouldBe GameName("zain", "EUW")
             accountRepo.getByPlayerIds(emptyList()).shouldBeEmpty()
+        }
+
+        "refreshing a game name preserves the account identity and player link" {
+            val puuid = Puuid("r".repeat(78))
+            val owner = playerRepo.insert(NewPlayer("owner".toPlayerName())).shouldNotBeNull()
+            val inserted = accountRepo.insert(NewAccount("Before", "OLD"), puuid).shouldNotBeNull()
+            val linked = accountRepo.updatePlayerId(inserted.id, owner.id).shouldNotBeNull()
+            val gameName = GameName("After", "NEW")
+
+            val refreshed = accountRepo.updateGameName(linked.id, gameName).shouldNotBeNull()
+
+            linked.refreshedAt shouldBe inserted.refreshedAt
+            val refreshedAt = refreshed.refreshedAt.shouldNotBeNull()
+            refreshed shouldBe linked.copy(gameName = gameName, refreshedAt = refreshedAt)
+            accountRepo.getAccountByPuuid(puuid) shouldBe refreshed
+
+            val unchanged = accountRepo.updateGameName(linked.id, gameName).shouldNotBeNull()
+            unchanged.refreshedAt.shouldNotBeNull().isAfter(refreshedAt) shouldBe true
+            accountRepo.updatePlayerId(linked.id, null)?.refreshedAt shouldBe unchanged.refreshedAt
         }
     })

@@ -4,6 +4,8 @@
 package org.jooq.storage.tables.records
 
 
+import java.time.Instant
+
 import org.jooq.Record1
 import org.jooq.impl.UpdatableRecordImpl
 import org.jooq.storage.tables.RiotAccounts
@@ -27,6 +29,18 @@ open class RiotAccountsRecord() : UpdatableRecordImpl<RiotAccountsRecord>(RiotAc
         set(value): Unit = set(2, value)
         get(): Int? = get(2) as Int?
 
+    open var name: String?
+        set(value): Unit = set(3, value)
+        get(): String? = get(3) as String?
+
+    open var tag: String?
+        set(value): Unit = set(4, value)
+        get(): String? = get(4) as String?
+
+    open var lastRefreshedAt: Instant?
+        set(value): Unit = set(5, value)
+        get(): Instant? = get(5) as Instant?
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -36,10 +50,13 @@ open class RiotAccountsRecord() : UpdatableRecordImpl<RiotAccountsRecord>(RiotAc
     /**
      * Create a detached, initialised RiotAccountsRecord
      */
-    constructor(id: Int? = null, riotPuuid: String? = null, playerId: Int? = null): this() {
+    constructor(id: Int? = null, riotPuuid: String? = null, playerId: Int? = null, name: String? = null, tag: String? = null, lastRefreshedAt: Instant? = null): this() {
         this.id = id
         this.riotPuuid = riotPuuid
         this.playerId = playerId
+        this.name = name
+        this.tag = tag
+        this.lastRefreshedAt = lastRefreshedAt
         resetChangedOnNotNull()
     }
 }

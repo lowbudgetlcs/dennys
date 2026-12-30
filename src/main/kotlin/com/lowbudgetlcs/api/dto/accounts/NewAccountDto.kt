@@ -4,5 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class NewAccountDto(
-    val riotPuuid: String,
+    val name: String,
+    val tag: String,
 )

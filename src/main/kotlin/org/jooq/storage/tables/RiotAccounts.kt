@@ -4,6 +4,8 @@
 package org.jooq.storage.tables
 
 
+import java.time.Instant
+
 import kotlin.collections.Collection
 import kotlin.collections.List
 
@@ -90,6 +92,21 @@ open class RiotAccounts(
      * The column <code>dennys.riot_accounts.player_id</code>.
      */
     val PLAYER_ID: TableField<RiotAccountsRecord, Int?> = createField(DSL.name("player_id"), SQLDataType.INTEGER, this, "")
+
+    /**
+     * The column <code>dennys.riot_accounts.name</code>.
+     */
+    val NAME: TableField<RiotAccountsRecord, String?> = createField(DSL.name("name"), SQLDataType.CLOB, this, "")
+
+    /**
+     * The column <code>dennys.riot_accounts.tag</code>.
+     */
+    val TAG: TableField<RiotAccountsRecord, String?> = createField(DSL.name("tag"), SQLDataType.CLOB, this, "")
+
+    /**
+     * The column <code>dennys.riot_accounts.last_refreshed_at</code>.
+     */
+    val LAST_REFRESHED_AT: TableField<RiotAccountsRecord, Instant?> = createField(DSL.name("last_refreshed_at"), SQLDataType.INSTANT, this, "")
 
     private constructor(alias: Name, aliased: Table<RiotAccountsRecord>?): this(alias, null, null, null, aliased, null, null)
     private constructor(alias: Name, aliased: Table<RiotAccountsRecord>?, parameters: Array<Field<*>?>?): this(alias, null, null, null, aliased, parameters, null)

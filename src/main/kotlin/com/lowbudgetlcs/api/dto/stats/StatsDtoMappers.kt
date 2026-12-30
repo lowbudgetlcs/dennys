@@ -16,7 +16,6 @@ fun PlayerGameStats.toDto(): PlayerGameStatsDto =
         teamId = teamId?.value,
         playerId = playerId?.value,
         gameDurationSeconds = gameDurationSeconds,
-        puuid = puuid,
         riotIdGameName = riotIdGameName,
         riotIdTagline = riotIdTagline,
         championId = championId,
