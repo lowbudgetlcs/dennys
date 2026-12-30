@@ -2146,7 +2146,7 @@ paths:
 
         Use it for match history, a champion's game log, head-to-head scouting and
         exports. Unlike `/stats/players`, it returns Riot accounts not linked to a
-        player, by `puuid` and Riot ID. For totals, use the aggregate endpoints.
+        player, identified by Riot ID when available. For totals, use the aggregate endpoints.
       operationId: getPlayerGames
       x-required-scope: stats:read
       tags:
@@ -3293,8 +3293,10 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
-      summary: Create a new Riot account
-      description: "Requires: `players:write`"
+      summary: Create an account from a Riot game name and tagline
+      description: |
+        Requires: `players:write`. Resolves the name and tag through Riot and
+        creates an account. Returns 409 if the Riot account already exists.
       operationId: createRiotAccountDto
       x-required-scope: players:write
       tags:
@@ -3305,6 +3307,9 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/NewRiotAccountDto"
+            example:
+              name: "ruuffian"
+              tag: "NA1"
       responses:
         "201":
           description: Riot account created
@@ -3312,13 +3317,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RiotAccountDto"
+              example:
+                id: 1
+                name: "ruuffian"
+                tag: "NA1"
+                playerId: null
+                refreshedAt: "2026-12-28T18:00:00Z"
         "400":
           description: Malformed request body
         "422":
-          description: |
-            Invalid PUUID. A PUUID must be exactly 78 base64url characters
-            (letters, digits, '-' and '_'); anything else is rejected before
-            Riot is called. Riot rejecting the value also surfaces here.
+          description: Blank name or tag, or Riot rejected the Riot ID as invalid
         "404":
           description: Riot account not found from Riot API
         "409":
@@ -3363,6 +3371,60 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/account/{accountId}/refresh:
+    post:
+      summary: Refresh an account's Riot game name and tag
+      description: |
+        Requires: `players:write`
+
+        Looks up the existing account in Riot using its stored identifier.
+        Updates the name and tag together without changing the linked player.
+        No request body is needed. Every successful refresh updates `refreshedAt`,
+        even if the name and tag are unchanged. Failed lookups leave the name,
+        tag and timestamp unchanged.
+      operationId: refreshRiotAccount
+      x-required-scope: players:write
+      tags:
+        - Accounts (v1)
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          description: Internal database ID of the Riot account
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: The current account, including when the name and tag were unchanged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RiotAccountDto"
+              example:
+                id: 1
+                name: "Full Metal"
+                tag: "FLAME"
+                playerId: 7
+                refreshedAt: "2026-12-28T19:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: Account not found locally or at Riot
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "502":
+          description: Riot returned an incomplete name or tag or another non-retryable error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Riot rate-limited the lookup or returned a temporary server error
+        default:
+          description: Unexpected error
 
 components:
   parameters:
@@ -3806,14 +3868,11 @@ components:
         playerId:
           type: integer
           nullable: true
-          description: Null when the PUUID isn't linked to a player.
+          description: Null when the Riot account isn't linked to a player.
           example: 31
         gameDurationSeconds:
           type: integer
           example: 1834
-        puuid:
-          type: string
-          nullable: true
         riotIdGameName:
           type: string
           nullable: true
@@ -4761,27 +4820,49 @@ components:
     # Riot Account Schemas
     NewRiotAccountDto:
       type: object
+      additionalProperties: false
       required:
-        - riotPuuid
+        - name
+        - tag
       properties:
-        riotPuuid:
+        name:
           type: string
-          description: Riot's permanent unique user ID (78 chars)
+          pattern: '\S'
+          description: Riot game name
+        tag:
+          type: string
+          pattern: '\S'
+          description: Riot tag without the leading '#'
 
     RiotAccountDto:
       type: object
       required:
         - id
-        - riotPuuid
+        - name
+        - tag
+        - refreshedAt
       properties:
         id:
           type: integer
-        riotPuuid:
+        name:
           type: string
-          description: Riot's permanent unique user ID (78 chars)
+          nullable: true
+          description: Riot game name
+        tag:
+          type: string
+          nullable: true
+          description: Riot tag without the leading '#'
         playerId:
           type: integer
           nullable: true
+        refreshedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            Set when the account is created and updated on each successful refresh.
+            Null only for accounts created before timestamp tracking began that have
+            never been refreshed successfully.
 
     # Team Schemas
     NewTeamDto:

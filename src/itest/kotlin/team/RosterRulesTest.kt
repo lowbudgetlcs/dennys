@@ -144,7 +144,7 @@ class RosterRulesTest :
         "a Riot account resolves to its player's teams in that event only, even after leaving" {
             val player = newPlayer("winner")
             val accounts = AccountRepository(dsl)
-            val account = accounts.insert(NewAccount(Puuid(PUUID)))!!
+            val account = accounts.insert(NewAccount("winner", "NA1"), Puuid(PUUID))!!
             accounts.updatePlayerId(account.id, player)
             service.addPlayerToTeam(player, a, division)
             service.removePlayerFromTeam(player, a, division)

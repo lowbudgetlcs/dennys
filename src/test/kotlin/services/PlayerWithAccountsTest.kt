@@ -33,7 +33,7 @@ private fun accountOf(
     id: Int,
     owner: PlayerId?,
     suffix: Char,
-) = Account(AccountId(id), puuidOf(suffix), owner)
+) = Account(AccountId(id), puuidOf(suffix), owner, gameName = null, refreshedAt = null)
 
 class PlayerWithAccountsTest :
     StringSpec({
@@ -62,7 +62,8 @@ class PlayerWithAccountsTest :
             val dto = service.getPlayerWithAccounts(FULL_METAL).toDto()
 
             dto.accounts.map { it.id } shouldContainExactly listOf(1)
-            dto.accounts.single().riotPuuid shouldBe puuidOf('1').value
+            dto.accounts.single().name shouldBe null
+            dto.accounts.single().tag shouldBe null
             dto.accounts.single().playerId shouldBe FULL_METAL.value
         }
 

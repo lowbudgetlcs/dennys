@@ -124,7 +124,9 @@ class StatsRepositoryTest :
             playerY =
                 PlayerRepository(dsl).insert(NewPlayer("Player Y".toPlayerName()))
                     ?: throw Exception("Failed to insert player.")
-            AccountRepository(dsl).insert(NewAccount(Puuid(Y_PUUID), playerY.id))
+            val accounts = AccountRepository(dsl)
+            val account = accounts.insert(NewAccount("Player Y", "NA1"), Puuid(Y_PUUID))!!
+            accounts.updatePlayerId(account.id, playerY.id)
 
             val series = SeriesRepository(dsl)
             val games = GameRepository(dsl)

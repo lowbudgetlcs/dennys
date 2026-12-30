@@ -39,7 +39,7 @@ val serviceModule =
         single<ISeriesService> { SeriesService(get(), get(), get(), get(), get(), get(), liveEvents = get()) }
         single<IRiotMatchIngestService> { RiotMatchIngestService(get(), get(), get(), get()) }
         single<IStatsService> { StatsService(get(), get(), get()) }
-        single<IAccountService> { AccountService(get(), get(), get()) }
+        single<IAccountService> { AccountService(get(), get()) }
         single<IAuthService> {
             AuthService(
                 get(),

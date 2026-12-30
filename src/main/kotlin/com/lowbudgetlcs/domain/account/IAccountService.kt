@@ -9,5 +9,8 @@ interface IAccountService {
 
     fun getAllAccounts(): List<Account>
 
-    suspend fun createAccount(account: NewAccount): Account
+    suspend fun createAccount(newAccount: NewAccount): Account
+
+    /** Refreshes the stored name and tag from Riot without changing the player link. */
+    suspend fun refreshAccount(accountId: AccountId): Account
 }

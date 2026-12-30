@@ -13,7 +13,6 @@ data class PlayerGameStatsDto(
     val teamId: Int?,
     val playerId: Int?,
     val gameDurationSeconds: Int,
-    val puuid: String?,
     val riotIdGameName: String?,
     val riotIdTagline: String?,
     val championId: Int,
