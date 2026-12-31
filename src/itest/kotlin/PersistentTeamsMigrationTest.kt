@@ -1,12 +1,11 @@
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
-import org.testcontainers.postgresql.PostgreSQLContainer
+import support.TestDatabase
 import java.io.File
 
 private val migrations =
@@ -14,10 +13,7 @@ private val migrations =
 
 class PersistentTeamsMigrationTest :
     StringSpec({
-        val ds =
-            install(JdbcDatabaseContainerSpecExtension(PostgreSQLContainer("postgres:15-alpine"))) {
-                maximumPoolSize = 1
-            }
+        val ds = install(TestDatabase(migrated = false)) { maximumPoolSize = 1 }
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
 
         fun run(sql: String) = ds.connection.use { it.createStatement().execute(sql) }

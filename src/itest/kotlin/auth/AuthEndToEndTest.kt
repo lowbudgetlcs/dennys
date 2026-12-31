@@ -17,7 +17,6 @@ import com.lowbudgetlcs.serve
 import io.kotest.assertions.withClue
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.comparables.shouldBeBetween
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -59,8 +58,7 @@ import org.jooq.impl.DSL
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import org.koin.ktor.plugin.KoinIsolated
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 import java.time.Duration
 import java.time.OffsetDateTime
 import java.util.concurrent.atomic.AtomicInteger
@@ -71,12 +69,8 @@ private const val PASSWORD = "itest-password-1"
 /** The real server and services against a real database: sessions, scopes, App keys, limits and the docs. */
 class AuthEndToEndTest :
     StringSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(MountableFile.forClasspathResource("sql"), "/docker-entrypoint-initdb.d/")
-            }
         // Enough connections for the bulkhead's 15 permits to block on a lock while others still get through.
-        val ds = install(JdbcDatabaseContainerSpecExtension(postgres)) { maximumPoolSize = 30 }
+        val ds = install(TestDatabase()) { maximumPoolSize = 30 }
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
         // Argon2 calibrates for a second per app and per hash; PasswordHashingTest covers it, so a fast stand-in keeps
         // this suite inside the test timeout on CI runners.
@@ -388,7 +382,7 @@ class AuthEndToEndTest :
                         withTimeout(30.seconds) {
                             while (dsl.fetchCount(
                                     DSL.table("pg_stat_activity"),
-                                    DSL.field("wait_event_type").eq("Lock"),
+                                    DSL.field("wait_event_type").eq("Lock").and("datname = current_database()"),
                                 ) <
                                 15
                             ) {

@@ -7,7 +7,6 @@ import com.lowbudgetlcs.domain.account.models.types.Puuid
 import com.lowbudgetlcs.repositories.account.AccountRepository
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -15,16 +14,11 @@ import io.kotest.matchers.shouldBe
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.jooq.storage.tables.references.RIOT_ACCOUNTS
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 
 class AccountRepositoryTest :
     StringSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(MountableFile.forClasspathResource("sql"), "/docker-entrypoint-initdb.d/")
-            }
-        val ds = install(JdbcDatabaseContainerSpecExtension(postgres))
+        val ds = install(TestDatabase())
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
         val repo = AccountRepository(dsl)
         val testPuuid = Puuid("mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC791")

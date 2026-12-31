@@ -22,7 +22,6 @@ import com.lowbudgetlcs.repositories.team.TeamRepository
 import com.lowbudgetlcs.repositories.tournamentcode.TournamentCodeRepository
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.FunSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -31,25 +30,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 import java.time.Instant
 
 private const val CONCURRENT_WRITERS = 8
 
 class GameNumberConcurrencyTest :
     FunSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(
-                    MountableFile.forClasspathResource("sql"),
-                    "/docker-entrypoint-initdb.d/",
-                )
-            }
-        val ds =
-            install(JdbcDatabaseContainerSpecExtension(postgres)) {
-                maximumPoolSize = CONCURRENT_WRITERS
-            }
+        val ds = install(TestDatabase()) { maximumPoolSize = CONCURRENT_WRITERS }
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
         val repo = GameRepository(dsl)
         lateinit var event: Event

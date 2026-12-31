@@ -9,7 +9,6 @@ import com.lowbudgetlcs.repositories.user.UserRepostitory
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.equality.shouldBeEqualToIgnoringFields
@@ -21,19 +20,11 @@ import kotlinx.coroutines.runBlocking
 import org.jooq.SQLDialect
 import org.jooq.exception.IntegrityConstraintViolationException
 import org.jooq.impl.DSL
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 
 class UserRepositoryTest :
     StringSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(MountableFile.forClasspathResource("sql"), "/docker-entrypoint-initdb.d/")
-            }
-        val ds =
-            install(JdbcDatabaseContainerSpecExtension(postgres)) {
-                maximumPoolSize = 1
-            }
+        val ds = install(TestDatabase()) { maximumPoolSize = 1 }
         val dslContext = DSL.using(ds, SQLDialect.POSTGRES)
         val repo = UserRepostitory(dslContext)
 

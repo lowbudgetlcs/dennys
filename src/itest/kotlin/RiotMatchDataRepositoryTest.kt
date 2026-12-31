@@ -18,7 +18,6 @@ import com.lowbudgetlcs.repositories.series.SeriesRepository
 import com.lowbudgetlcs.repositories.team.TeamRepository
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.FunSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -26,8 +25,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 import java.time.Instant
 
 private val MATCH =
@@ -54,17 +52,7 @@ private val TIMELINE =
 
 class RiotMatchDataRepositoryTest :
     FunSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(
-                    MountableFile.forClasspathResource("sql"),
-                    "/docker-entrypoint-initdb.d/",
-                )
-            }
-        val ds =
-            install(JdbcDatabaseContainerSpecExtension(postgres)) {
-                maximumPoolSize = 1
-            }
+        val ds = install(TestDatabase()) { maximumPoolSize = 1 }
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
         val repo = RiotMatchDataRepository(dsl)
         lateinit var game: Game
