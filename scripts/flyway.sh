@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Single entry point for every Flyway invocation, so CI and a laptop run byte-identical commands.
+# Flyway entry point for deployment and upgrade rehearsals. Local setup uses Docker Compose.
 #
 #   FLYWAY_URL=... FLYWAY_USER=... FLYWAY_PASSWORD=... scripts/flyway.sh info
 #   scripts/flyway.sh baseline -baselineVersion=010

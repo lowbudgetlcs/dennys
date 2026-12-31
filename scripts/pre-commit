@@ -2,20 +2,11 @@
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
-GRADLE="./gradlew"
-
-STAGED_KT=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.kts?$' || true)
-if [ -z "$STAGED_KT" ]; then
-  echo "No Kotlin files staged. Skipping ktlint/detekt."
+if git diff --cached --quiet --diff-filter=ACMR -- '*.kt' '*.kts'; then
   exit 0
+else
+  status=$?
+  if (( status != 1 )); then exit "$status"; fi
 fi
 
-echo "▶ Running ktlintFormat (may modify files)…"
-$GRADLE -q ktlintFormat
-
-git add -A
-
-#echo "▶ Running ktlintCheck + detekt…"
-#$GRADLE -q ktlintCheck detekt
-
-echo "✓ Lint passed"
+exec ./gradlew -q ktlintCheck

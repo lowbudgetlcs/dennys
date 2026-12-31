@@ -2,17 +2,11 @@
 
 pkgs.mkShell {
     buildInputs = with pkgs; [
-      jdk21 gnumake
+      jdk21
+      libargon2
+      bash
       yaml-language-server
       docker
-      libargon2
+      docker-compose
     ];
-    env = {
-      TEST="Hello there...";
-      PROJ_HOME="~/code/dev/lblcs/dennys";
-    };
-    shellHook = ''
-      alias home="cd $PROJ_HOME"
-      cowsay $TEST
-    '';
 }

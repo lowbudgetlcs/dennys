@@ -1,6 +1,8 @@
 package gateways
 
 import com.lowbudgetlcs.domain.event.models.Shortcode
+import com.lowbudgetlcs.domain.event.models.ShortcodeOptions
+import com.lowbudgetlcs.domain.event.models.types.EventName
 import com.lowbudgetlcs.gateways.riot.RiotApiException
 import com.lowbudgetlcs.gateways.riot.tournament.RiotRegion
 import com.lowbudgetlcs.gateways.riot.tournament.RiotTournamentGateway
@@ -42,25 +44,54 @@ private val GAMES_BY_CODE_PAYLOAD =
     ]
     """.trimIndent()
 
-private fun gatewayOf(engine: MockEngine) =
-    RiotTournamentGateway(
-        client =
-            HttpClient(engine) {
-                install(HttpRequestRetry) {
-                    maxRetries = 3
-                    retryIf { _, response -> response.status == HttpStatusCode.TooManyRequests }
-                    delayMillis { 0 }
-                }
-                install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
-            },
-        apiKey = "test-key",
-        useStubs = false,
-        providerId = 1,
-    )
+private fun gatewayOf(
+    engine: MockEngine,
+    useStubs: Boolean = false,
+) = RiotTournamentGateway(
+    client =
+        HttpClient(engine) {
+            install(HttpRequestRetry) {
+                maxRetries = 3
+                retryIf { _, response -> response.status == HttpStatusCode.TooManyRequests }
+                delayMillis { 0 }
+            }
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        },
+    apiKey = "test-key",
+    useStubs = useStubs,
+    providerId = 1,
+)
 
 class RiotTournamentGatewayTest :
     StringSpec({
         val shortcode = Shortcode("NA04eff-c5b0b774-c049-47cf-88f4-eee05c8d83ae")
+
+        "stub and live modes send authenticated tournament requests to their respective Riot endpoints" {
+            for ((stubs, path) in listOf(true to "tournament-stub", false to "tournament")) {
+                val engine =
+                    MockEngine { request ->
+                        request.url.host shouldBe "americas.api.riotgames.com"
+                        request.headers["X-Riot-Token"] shouldBe "test-key"
+                        val body =
+                            when (request.url.encodedPath) {
+                                "/lol/$path/v5/tournaments" -> "42"
+                                "/lol/$path/v5/codes" -> {
+                                    request.url.parameters["tournamentId"] shouldBe "42"
+                                    """["${shortcode.value}"]"""
+                                }
+
+                                "/lol/$path/v5/games/by-code/${shortcode.value}" -> "[]"
+                                else -> error("Unexpected Riot URL: ${request.url}")
+                            }
+                        respond(body, headers = headersOf("Content-Type", ContentType.Application.Json.toString()))
+                    }
+                val gateway = gatewayOf(engine, useStubs = stubs)
+                val tournament = gateway.create(EventName("Development Cup"))
+                gateway.getCode(tournament.id, ShortcodeOptions()).codes shouldBe listOf(shortcode.value)
+                gateway.getGames(shortcode).shouldBeEmpty()
+                engine.requestHistory.size shouldBe 3
+            }
+        }
 
         "getGames parses a realistic games-by-code payload" {
             val gateway =
