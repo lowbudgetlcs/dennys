@@ -74,6 +74,7 @@ class UserService(
         }
         logger.info("No active Admin exists; seeding '{}'.", username.value)
         create(username, password, setOf(Role.ADMIN))
+        logger.info("Admin account '{}' is ready.", username.value)
     }
 
     private fun requireRoles(roles: Set<Role>) {
