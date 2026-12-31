@@ -20,11 +20,11 @@ import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import org.koin.ktor.ext.get
@@ -85,7 +85,17 @@ fun Application.module() {
     }
 
     get<AppConfig>().admin?.let { seed ->
-        runBlocking { get<IUserService>().seedAdmin(seed.username.toUsername(), seed.password) }
+        val username = seed.username.toUsername()
+        val users = get<IUserService>()
+        launch(Dispatchers.IO) {
+            try {
+                users.seedAdmin(username, seed.password)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error("Failed to seed the initial administrator.", e)
+            }
+        }
     }
     serve()
     // The tournament stub has no games-by-code, so there is nothing to poll.

@@ -4,7 +4,6 @@ import com.lowbudgetlcs.domain.user.models.User
 import com.lowbudgetlcs.domain.user.models.toUser
 import com.lowbudgetlcs.domain.user.models.toUserId
 import com.lowbudgetlcs.domain.user.models.toUsername
-import com.lowbudgetlcs.hashing.Argon2Hasher
 import com.lowbudgetlcs.repositories.user.UserRepostitory
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.install
@@ -17,7 +16,6 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
-import kotlinx.coroutines.runBlocking
 import org.jooq.SQLDialect
 import org.jooq.exception.IntegrityConstraintViolationException
 import org.jooq.impl.DSL
@@ -37,10 +35,8 @@ class UserRepositoryTest :
         val dslContext = DSL.using(ds, SQLDialect.POSTGRES)
         val repo = UserRepostitory(dslContext)
 
-        val argon2Hasher = Argon2Hasher()
         val username = "ruuffian".toUsername()
-        val password = "ABCD1**"
-        val passwordHash = runBlocking { argon2Hasher.hash(password) }
+        val passwordHash = "test-password-hash"
         val username2 = "zain".toUsername()
 
         // Data
