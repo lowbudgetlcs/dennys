@@ -1,21 +1,20 @@
 package com.lowbudgetlcs.api
 
-import com.lowbudgetlcs.config.LoggingConfig
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.callid.CallId
 import io.ktor.server.plugins.callid.callIdMdc
 import io.ktor.server.plugins.calllogging.CallLogging
-import org.koin.ktor.ext.inject
 import java.util.UUID
 
+private const val MDC_CORRELATION_ID = "CID"
+
 fun Application.setupLogging() {
-    val loggingConfig by inject<LoggingConfig>()
     install(CallId) {
         header("X-Request-Id")
         generate { UUID.randomUUID().toString() }
     }
     install(CallLogging) {
-        callIdMdc(loggingConfig.cid)
+        callIdMdc(MDC_CORRELATION_ID)
     }
 }

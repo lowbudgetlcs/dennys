@@ -1,0 +1,53 @@
+services:
+  dennys:
+    profiles: [app]
+    image: dennys:dev
+    pull_policy: never
+    volumes:
+      - ${FRONTEND_PATH:-./frontend}:/frontend:ro
+    ports:
+      - "127.0.0.1:${DENNYS_PORT:-9292}:9292"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-jdbc:postgresql://db:5432/postgres?user=postgres&prepareThreshold=0}
+      RIOT_USE_STUBS: ${RIOT_USE_STUBS:-true}
+      RIOT_PROVIDER_ID: ${RIOT_PROVIDER_ID:-1}
+      RIOT_API_KEY: ${RIOT_API_KEY:-}
+    env_file:
+      - ./local-dev/configs/dennys.config
+      - path: .env
+        required: false
+    depends_on:
+      db:
+        condition: service_healthy
+
+  flyway:
+    image: flyway/flyway:11-alpine
+    profiles: [tools]
+    environment:
+      FLYWAY_URL: jdbc:postgresql://db:5432/postgres
+      FLYWAY_USER: postgres
+      FLYWAY_PASSWORD: admin
+      # V001 drops dennys. Keep local history in public and check both schemas.
+      FLYWAY_SCHEMAS: public,dennys
+      FLYWAY_EXECUTE_IN_TRANSACTION: "false"
+      FLYWAY_VALIDATE_MIGRATION_NAMING: "true"
+      FLYWAY_IGNORE_MIGRATION_PATTERNS: ""
+    volumes:
+      - ./src/migrations/sql:/flyway/sql/migrations:ro
+      - ./local-dev/fixtures:/flyway/sql/fixtures:ro
+
+  db:
+    image: postgres:15-alpine
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    env_file: ./local-dev/configs/postgres.config
+    volumes:
+      - dennys-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 10s
+      retries: 3
+
+volumes:
+  dennys-data:

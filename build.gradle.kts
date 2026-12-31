@@ -1,8 +1,5 @@
 import io.gitlab.arturbosch.detekt.Detekt
-import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
-import org.jlleitschuh.gradle.ktlint.tasks.KtLintFormatTask
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -17,6 +14,16 @@ version = "1.5.0"
 
 application {
     mainClass.set("io.ktor.server.netty.EngineMain")
+}
+
+tasks.named<JavaExec>("run") {
+    providers.gradleProperty("configFile").orNull?.let { path ->
+        val config = Properties()
+        file(path).reader().use(config::load)
+        config.stringPropertyNames().forEach { key ->
+            environment.putIfAbsent(key, config.getProperty(key))
+        }
+    }
 }
 
 repositories {
@@ -35,16 +42,32 @@ ktlint {
     outputToConsole.set(true)
     ignoreFailures.set(false)
     filter {
-        exclude("**/org/jooq/**")
-        exclude("src/main/kotlin/org/jooq/**")
+        exclude("org/jooq/storage/**")
     }
 }
 
-tasks.register<Test>("generateJooq") {
+val migrationsDir = layout.projectDirectory.dir("src/migrations")
+val generatedJooq = layout.buildDirectory.dir("generated/jooq")
+val jooq by sourceSets.creating {
+    resources.srcDir(migrationsDir)
+}
+
+val generateJooq by tasks.registering(JavaExec::class) {
     group = "codegen"
-    description = "Generates Jooq data classes from Dennys database schema"
-    testClassesDirs = sourceSets["jooq"].output.classesDirs
-    classpath = sourceSets["jooq"].runtimeClasspath
+    description = "Generate Kotlin sources from migrations using disposable PostgreSQL"
+    classpath = jooq.runtimeClasspath
+    mainClass.set("JooqGeneratorKt")
+    inputs.dir(migrationsDir)
+    outputs.dir(generatedJooq)
+    args(generatedJooq.get().asFile)
+}
+
+kotlin.sourceSets.named("main") {
+    kotlin.srcDir(generatedJooq)
+}
+
+tasks.named("compileKotlin") {
+    dependsOn(generateJooq)
 }
 
 tasks.register<Test>("itest") {
@@ -57,9 +80,6 @@ tasks.register<Test>("itest") {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    // Kotest runs specs and tests concurrently, and mockk's inline agent instruments classes on
-    // those threads. The default 512k thread stack overflows during transformation once enough
-    // specs mock concurrently, surfacing as StackOverflowError in unrelated specs.
     jvmArgs("-Xss4m")
 }
 
@@ -67,45 +87,7 @@ tasks.withType<Detekt>().configureEach {
     exclude("**/org/jooq/**")
 }
 
-tasks.matching { it.name.startsWith("ktlintJooqSourceSet") }.configureEach {
-    enabled = false
-}
-
-tasks.matching { it.name.startsWith("runKtlintFormatOverJooqSourceSet") }.configureEach {
-    enabled = false
-}
-
-tasks.withType<KtLintCheckTask>().configureEach {
-    exclude("**/org/jooq/**")
-    exclude("src/main/kotlin/org/jooq/**")
-}
-
-tasks.withType<KtLintFormatTask>().configureEach {
-    exclude("**/org/jooq/**")
-    exclude("src/main/kotlin/org/jooq/**")
-}
-
-tasks.register("installGitHooks") {
-    group = "build setup"
-    description = "Install pre-commit Git hook"
-    doLast {
-        val src = file("scripts/pre-commit").toPath()
-        val destinationDirectory = file(".git/hooks").toPath()
-        Files.createDirectories(destinationDirectory)
-        val destination = destinationDirectory.resolve("pre-commit")
-        Files.copy(src, destination, StandardCopyOption.REPLACE_EXISTING)
-        destination.toFile().setExecutable(true)
-        println("✓ Installed Git hook: $destination")
-    }
-}
-
 sourceSets {
-    val migrationsDir = "src/migrations"
-    main {}
-    test {}
-    create("jooq") {
-        resources.srcDir(migrationsDir)
-    }
     create("itest") {
         kotlin.srcDir("src/itest/kotlin")
         resources.srcDir(migrationsDir)
@@ -127,13 +109,12 @@ dependencies {
     implementation(libs.bundles.database)
     implementation(libs.bundles.server.logging)
     implementation(libs.hikari.core)
-    implementation(libs.hoplite.core)
     implementation(libs.argon2.nolibs)
     implementation(libs.snakeyaml.engine)
 
     // Jooq Code Generation
     "jooqImplementation"(libs.bundles.jooq.codegen)
-    "jooqImplementation"(libs.bundles.kotest.integration)
+    "jooqImplementation"(libs.testcontainers.postgres)
     "jooqImplementation"(libs.postgresql.core)
     "jooqImplementation"(libs.logback.core)
 

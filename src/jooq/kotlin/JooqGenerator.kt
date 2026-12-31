@@ -1,7 +1,3 @@
-import io.kotest.core.extensions.install
-import io.kotest.core.spec.style.FunSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
-import java.util.Properties
 import org.jooq.codegen.GenerationTool
 import org.jooq.meta.jaxb.Configuration
 import org.jooq.meta.jaxb.Database
@@ -12,46 +8,32 @@ import org.jooq.meta.jaxb.Target
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.MountableFile
 
-class JooqGenerator : FunSpec({
-    val postgres = PostgreSQLContainer("postgres:15-alpine").apply {
-        withCopyFileToContainer(MountableFile.forClasspathResource("sql"), "/docker-entrypoint-initdb.d/")
+fun main(args: Array<String>) {
+    val output = args.single()
+    PostgreSQLContainer("postgres:15-alpine").use { postgres ->
+        postgres.withCopyFileToContainer(MountableFile.forClasspathResource("sql"), "/docker-entrypoint-initdb.d/")
+        postgres.start()
+        val jdbc =
+            Jdbc()
+                .withDriver("org.postgresql.Driver")
+                .withUrl(postgres.jdbcUrl)
+                .withUser(postgres.username)
+                .withPassword(postgres.password)
+        GenerationTool.generate(Configuration().withJdbc(jdbc).withGenerator(generator(output)))
     }
+}
 
-    install(JdbcDatabaseContainerSpecExtension(postgres))
-
-    @Suppress("UNCHECKED_CAST")
-    fun getProp(key: String): String {
-        val props = this::class.java.getResourceAsStream("codegen.properties").use {
-            Properties().apply { load(it) }
-        }
-        return props.getProperty(key) ?: ""
-    }
-
-    test("Generate jooq POJOs") {
-        val config = Configuration().apply {
-            jdbc = Jdbc().apply {
-                driver = "org.postgresql.Driver"
-                url = postgres.jdbcUrl
-                user = postgres.username
-                password = postgres.password
-            }
-            generator = Generator().apply {
-                name = "org.jooq.codegen.KotlinGenerator"
-                database = Database().apply {
-                    name = "org.jooq.meta.postgres.PostgresDatabase"
-                    includes = ".*"
-                    forcedTypes = listOf(ForcedType().apply {
-                        name = "INSTANT"
-                        includeTypes = "TIMESTAMPTZ"
-                    })
-                    inputSchema = "dennys"
-                }
-                target = Target().apply {
-                    packageName = getProp("jooq.packageName")
-                    directory = getProp("jooq.directory")
-                }
-            }
-        }
-        GenerationTool.generate(config)
-    }
-})
+private fun generator(output: String): Generator =
+    Generator()
+        .withName("org.jooq.codegen.KotlinGenerator")
+        .withDatabase(
+            Database()
+                .withName("org.jooq.meta.postgres.PostgresDatabase")
+                .withInputSchema("dennys")
+                .withForcedTypes(ForcedType().withName("INSTANT").withIncludeTypes("TIMESTAMPTZ")),
+        ).withTarget(
+            Target()
+                .withPackageName("org.jooq.storage")
+                .withDirectory(output)
+                .withClean(true),
+        )

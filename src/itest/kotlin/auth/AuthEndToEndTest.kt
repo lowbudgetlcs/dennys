@@ -1,7 +1,7 @@
 package auth
 
 import com.lowbudgetlcs.config.CookieConfig
-import com.lowbudgetlcs.config.LoggingConfig
+import com.lowbudgetlcs.config.Masked
 import com.lowbudgetlcs.config.RiotConfig
 import com.lowbudgetlcs.config.modules.gatewayModule
 import com.lowbudgetlcs.config.modules.httpClientModule
@@ -96,9 +96,8 @@ class AuthEndToEndTest :
                     modules(
                         module {
                             single<DSLContext> { dsl }
-                            single { RiotConfig(key = "stub", usestubs = true, providerid = 1) }
+                            single { RiotConfig(key = Masked("stub"), useStubs = true, providerId = 1) }
                             single { CookieConfig(secure = false) }
-                            single { LoggingConfig(cid = "X-Request-Id") }
                             single<IHasher>(named("argon2")) { passwords }
                             single<IHasher>(named("sha256")) { Sha256Hasher() }
                         },

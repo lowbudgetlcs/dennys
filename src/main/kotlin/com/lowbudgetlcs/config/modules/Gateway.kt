@@ -14,21 +14,21 @@ val gatewayModule =
         single<IRiotAccountGateway> {
             RiotAccountGateway(
                 client = get(),
-                apiKey = get<RiotConfig>().key,
+                apiKey = get<RiotConfig>().key.value,
             )
         }
         single<IRiotMatchGateway> {
             RiotMatchGateway(
                 client = get(),
-                apiKey = get<RiotConfig>().key,
+                apiKey = get<RiotConfig>().key.value,
             )
         }
         single<IRiotTournamentGateway> {
             RiotTournamentGateway(
                 client = get(),
-                apiKey = get<RiotConfig>().key,
-                useStubs = get<RiotConfig>().usestubs,
-                providerId = get<RiotConfig>().providerid,
+                apiKey = get<RiotConfig>().key.value,
+                useStubs = get<RiotConfig>().useStubs,
+                providerId = get<RiotConfig>().providerId,
             )
         }
     }

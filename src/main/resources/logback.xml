@@ -7,7 +7,7 @@
   </appender>
 
   <!-- Root Logger -->
-  <root level="${ROOT_LOG_LEVEL:INFO}">
+  <root level="${ROOT_LOG_LEVEL:-INFO}">
       <appender-ref ref="CONSOLE"/>
   </root>
   <logger name="io.netty" level="${NETTY_LOG_LEVEL:-INFO}"/>
