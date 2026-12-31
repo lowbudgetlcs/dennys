@@ -28,7 +28,6 @@ import com.lowbudgetlcs.repositories.team.TeamRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -39,19 +38,14 @@ import kotlinx.coroutines.coroutineScope
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.jooq.storage.tables.references.PLAYERS_TO_TEAM
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 import java.time.Instant
 
 private const val PUUID = "mCLCPW2XhEy2NpOk3yoDHWPN-Fu-tWnZ-klQ1lBMNgH38k-0JTN27aBh0xT9_F2aD4SvkLj1CpC791"
 
 class RosterRulesTest :
     StringSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(MountableFile.forClasspathResource("sql"), "/docker-entrypoint-initdb.d/")
-            }
-        val ds = install(JdbcDatabaseContainerSpecExtension(postgres))
+        val ds = install(TestDatabase())
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
         val events = EventRepository(dsl)
         val teams = TeamRepository(dsl)

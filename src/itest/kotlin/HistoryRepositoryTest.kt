@@ -35,7 +35,6 @@ import com.lowbudgetlcs.repositories.series.SeriesRepository
 import com.lowbudgetlcs.repositories.team.TeamRepository
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -47,8 +46,7 @@ import org.jooq.ExecuteListener
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
 import org.jooq.impl.DefaultConfiguration
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -59,11 +57,7 @@ private fun HistoryEntry.seriesIds() = season.series.map { it.series.id }
 
 class HistoryRepositoryTest :
     StringSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(MountableFile.forClasspathResource("sql"), "/docker-entrypoint-initdb.d/")
-            }
-        val ds = install(JdbcDatabaseContainerSpecExtension(postgres))
+        val ds = install(TestDatabase())
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
         val queries = AtomicInteger()
         val countingDsl =

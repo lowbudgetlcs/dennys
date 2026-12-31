@@ -9,7 +9,6 @@ import com.lowbudgetlcs.repositories.eventgroup.EventGroupRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.equality.shouldBeEqualToIgnoringFields
@@ -19,16 +18,11 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import org.jooq.SQLDialect
 import org.jooq.exception.IntegrityConstraintViolationException
 import org.jooq.impl.DSL
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 
 class EventGroupRepositoryTest :
     StringSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(MountableFile.forClasspathResource("sql"), "/docker-entrypoint-initdb.d/")
-            }
-        val ds = install(JdbcDatabaseContainerSpecExtension(postgres))
+        val ds = install(TestDatabase())
         val dslContext = DSL.using(ds, SQLDialect.POSTGRES)
         val repo = EventGroupRepository(dslContext)
 

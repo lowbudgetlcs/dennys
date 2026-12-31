@@ -18,7 +18,6 @@ import com.lowbudgetlcs.repositories.team.TeamRepository
 import com.lowbudgetlcs.repositories.tournamentcode.TournamentCodeRepository
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.FunSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineStart
@@ -30,17 +29,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 import java.time.Instant
 
 class SeriesLiveEventsTest :
     FunSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(MountableFile.forClasspathResource("sql"), "/docker-entrypoint-initdb.d/")
-            }
-        val ds = install(JdbcDatabaseContainerSpecExtension(postgres)) { maximumPoolSize = 1 }
+        val ds = install(TestDatabase()) { maximumPoolSize = 1 }
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
 
         test("reported results emit series.updated with IN_PROGRESS, then COMPLETE on the winning game") {

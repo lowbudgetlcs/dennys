@@ -23,7 +23,6 @@ import com.lowbudgetlcs.repositories.tournamentcode.TournamentCodeRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.StringSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -32,23 +31,12 @@ import org.jooq.exception.IntegrityConstraintViolationException
 import org.jooq.impl.DSL
 import org.jooq.storage.tables.references.GAMES
 import org.jooq.storage.tables.references.TOURNAMENT_CODES
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 import java.time.Instant
 
 class TournamentCodeRepositoryTest :
     StringSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(
-                    MountableFile.forClasspathResource("sql"),
-                    "/docker-entrypoint-initdb.d/",
-                )
-            }
-        val ds =
-            install(JdbcDatabaseContainerSpecExtension(postgres)) {
-                maximumPoolSize = 1
-            }
+        val ds = install(TestDatabase()) { maximumPoolSize = 1 }
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
         val repo = TournamentCodeRepository(dsl)
         lateinit var event: Event

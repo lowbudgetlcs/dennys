@@ -39,7 +39,6 @@ import com.lowbudgetlcs.repositories.team.TeamRepository
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.extensions.install
 import io.kotest.core.spec.style.FunSpec
-import io.kotest.extensions.testcontainers.JdbcDatabaseContainerSpecExtension
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -48,8 +47,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.MountableFile
+import support.TestDatabase
 import java.time.Instant
 
 private data class Seat(
@@ -99,17 +97,7 @@ private fun lobby(
 
 class StatsAggregatesTest :
     FunSpec({
-        val postgres =
-            PostgreSQLContainer("postgres:15-alpine").apply {
-                withCopyFileToContainer(
-                    MountableFile.forClasspathResource("sql"),
-                    "/docker-entrypoint-initdb.d/",
-                )
-            }
-        val ds =
-            install(JdbcDatabaseContainerSpecExtension(postgres)) {
-                maximumPoolSize = 1
-            }
+        val ds = install(TestDatabase()) { maximumPoolSize = 1 }
         val dsl = DSL.using(ds, SQLDialect.POSTGRES)
         val aggregates = StatsAggregateRepository(dsl)
         lateinit var season: Event
