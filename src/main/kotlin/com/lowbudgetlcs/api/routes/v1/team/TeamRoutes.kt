@@ -78,6 +78,13 @@ fun Route.teamRoutesV1(
                 val team = teamService.addPlayerToTeam(dto.playerId.toPlayerId(), teamId, dto.eventId.toEventId())
                 call.respond(team.toDto())
             }
+            patch<TeamResources.ByIdCaptain> { route ->
+                val dto = call.receive<TeamPlayerLinkRequestDto>()
+                logger.debug(dto.toString())
+                val teamId = route.teamId.toTeamId()
+                val team = teamService.setCaptain(dto.playerId.toPlayerId(), teamId, dto.eventId.toEventId())
+                call.respond(team.toDto())
+            }
             delete<TeamResources.ByIdPlayersById> { route ->
                 val teamId = route.teamId.toTeamId()
                 val playerId = route.playerId.toPlayerId()

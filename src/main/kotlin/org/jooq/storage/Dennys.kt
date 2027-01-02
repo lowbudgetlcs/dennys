@@ -10,6 +10,7 @@ import org.jooq.Catalog
 import org.jooq.Table
 import org.jooq.impl.SchemaImpl
 import org.jooq.storage.tables.AppKeys
+import org.jooq.storage.tables.CaptainStints
 import org.jooq.storage.tables.EventGroups
 import org.jooq.storage.tables.Events
 import org.jooq.storage.tables.GameResults
@@ -47,6 +48,11 @@ open class Dennys : SchemaImpl("dennys", DefaultCatalog.DEFAULT_CATALOG) {
      * The table <code>dennys.app_keys</code>.
      */
     val APP_KEYS: AppKeys get() = AppKeys.APP_KEYS
+
+    /**
+     * The table <code>dennys.captain_stints</code>.
+     */
+    val CAPTAIN_STINTS: CaptainStints get() = CaptainStints.CAPTAIN_STINTS
 
     /**
      * The table <code>dennys.event_groups</code>.
@@ -142,6 +148,7 @@ open class Dennys : SchemaImpl("dennys", DefaultCatalog.DEFAULT_CATALOG) {
 
     override fun getTables(): List<Table<*>> = listOf(
         AppKeys.APP_KEYS,
+        CaptainStints.CAPTAIN_STINTS,
         EventGroups.EVENT_GROUPS,
         Events.EVENTS,
         GameResults.GAME_RESULTS,

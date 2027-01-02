@@ -2883,7 +2883,8 @@ paths:
       description: |
         Requires: `teams:write`
 
-        The player's time on the roster is kept as history.
+        The player's time on the roster is kept as history. The team's captain
+        in the event can't be removed until another player is made captain.
       operationId: removePlayerFromTeam
       x-required-scope: teams:write
       tags:
@@ -2920,6 +2921,62 @@ paths:
                 $ref: "#/components/schemas/Error"
         "404":
           description: Team or player not found, or the player is not on this roster
+        "409":
+          description: |
+            Invalid resource state
+
+            Possible reasons:
+            - `CAPTAIN_REQUIRES_REPLACEMENT`: the player is the team's captain in this event. Make another player captain first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/v1/team/{teamId}/captain:
+    patch:
+      summary: Set a team's captain in an event
+      description: |
+        Requires: `teams:write`
+
+        Assigns the first captain, or replaces the current one and keeps their
+        time as captain as history. Setting the current captain again changes
+        nothing. Each event has its own captain.
+      operationId: setTeamCaptain
+      x-required-scope: teams:write
+      tags:
+        - Teams (v1)
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamPlayerLinkRequestDto"
+      responses:
+        "200":
+          description: The team with its roster and new captain
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamWithPlayersDto"
+        "400":
+          description: "`playerId` or `eventId` is missing or not a number"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Team or player not found, the team is not in the event, or the player is not on this roster
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4926,7 +4983,18 @@ components:
         players:
           type: array
           items:
-            $ref: "#/components/schemas/PlayerDto"
+            $ref: "#/components/schemas/RosterPlayerDto"
+
+    RosterPlayerDto:
+      allOf:
+        - $ref: "#/components/schemas/PlayerDto"
+        - type: object
+          required:
+            - isCaptain
+          properties:
+            isCaptain:
+              type: boolean
+              description: Whether the player is the team's captain in this event.
 
     TeamPlayerLinkRequestDto:
       type: object
@@ -5263,6 +5331,7 @@ components:
         - name
         - joinedAt
         - leftAt
+        - captainStints
       properties:
         id:
           type: integer
@@ -5281,6 +5350,28 @@ components:
           format: date-time
           nullable: true
           description: Null while the player is on the roster.
+          example: null
+        captainStints:
+          type: array
+          description: When the player was captain during this stint, oldest first. Empty if never.
+          items:
+            $ref: "#/components/schemas/StintDto"
+
+    StintDto:
+      type: object
+      required:
+        - startedAt
+        - endedAt
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+          example: "2026-08-11T00:00:00Z"
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Null while the stint is active.
           example: null
 
     HistorySeriesDto:

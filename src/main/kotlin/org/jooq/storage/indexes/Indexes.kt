@@ -7,6 +7,7 @@ package org.jooq.storage.indexes
 import org.jooq.Index
 import org.jooq.impl.DSL
 import org.jooq.impl.Internal
+import org.jooq.storage.tables.CaptainStints
 import org.jooq.storage.tables.PlayersToTeam
 import org.jooq.storage.tables.RiotAccounts
 import org.jooq.storage.tables.Series
@@ -21,6 +22,8 @@ import org.jooq.storage.tables.TournamentCodes
 // INDEX definitions
 // -------------------------------------------------------------------------
 
+val CAPTAIN_STINTS_ACTIVE_KEY: Index = Internal.createIndex(DSL.name("captain_stints_active_key"), CaptainStints.CAPTAIN_STINTS, arrayOf(CaptainStints.CAPTAIN_STINTS.TEAM_ID, CaptainStints.CAPTAIN_STINTS.EVENT_ID), true)
+val CAPTAIN_STINTS_PLAYER_ID_IDX: Index = Internal.createIndex(DSL.name("captain_stints_player_id_idx"), CaptainStints.CAPTAIN_STINTS, arrayOf(CaptainStints.CAPTAIN_STINTS.PLAYER_ID), false)
 val PLAYERS_TO_TEAM_ACTIVE_KEY: Index = Internal.createIndex(DSL.name("players_to_team_active_key"), PlayersToTeam.PLAYERS_TO_TEAM, arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.PLAYER_ID, PlayersToTeam.PLAYERS_TO_TEAM.EVENT_ID), true)
 val PLAYERS_TO_TEAM_EVENT_TEAM_IDX: Index = Internal.createIndex(DSL.name("players_to_team_event_team_idx"), PlayersToTeam.PLAYERS_TO_TEAM, arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.EVENT_ID, PlayersToTeam.PLAYERS_TO_TEAM.TEAM_ID), false)
 val PLAYERS_TO_TEAM_PLAYER_ID_IDX: Index = Internal.createIndex(DSL.name("players_to_team_player_id_idx"), PlayersToTeam.PLAYERS_TO_TEAM, arrayOf(PlayersToTeam.PLAYERS_TO_TEAM.PLAYER_ID), false)

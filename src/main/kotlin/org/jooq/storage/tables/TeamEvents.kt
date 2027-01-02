@@ -31,10 +31,12 @@ import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
 import org.jooq.storage.indexes.TEAM_EVENTS_EVENT_ID_IDX
+import org.jooq.storage.keys.CAPTAIN_STINTS__CAPTAIN_STINTS_TEAM_ID_EVENT_ID_FKEY
 import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_TEAM_EVENT_FKEY
 import org.jooq.storage.keys.TEAM_EVENTS_PKEY
 import org.jooq.storage.keys.TEAM_EVENTS__TEAM_EVENTS_EVENT_ID_FKEY
 import org.jooq.storage.keys.TEAM_EVENTS__TEAM_EVENTS_TEAM_ID_FKEY
+import org.jooq.storage.tables.CaptainStints.CaptainStintsPath
 import org.jooq.storage.tables.Events.EventsPath
 import org.jooq.storage.tables.PlayersToTeam.PlayersToTeamPath
 import org.jooq.storage.tables.Teams.TeamsPath
@@ -153,6 +155,22 @@ open class TeamEvents(
 
     val teams: TeamsPath
         get(): TeamsPath = teams()
+
+    private lateinit var _captainStints: CaptainStintsPath
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>dennys.captain_stints</code> table
+     */
+    fun captainStints(): CaptainStintsPath {
+        if (!this::_captainStints.isInitialized)
+            _captainStints = CaptainStintsPath(this, null, CAPTAIN_STINTS__CAPTAIN_STINTS_TEAM_ID_EVENT_ID_FKEY.inverseKey)
+
+        return _captainStints;
+    }
+
+    val captainStints: CaptainStintsPath
+        get(): CaptainStintsPath = captainStints()
 
     private lateinit var _playersToTeam: PlayersToTeamPath
 

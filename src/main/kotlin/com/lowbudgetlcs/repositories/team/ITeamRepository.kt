@@ -51,15 +51,16 @@ interface ITeamRepository {
         eventId: EventId,
     ): Boolean
 
-    /**
-     * Puts a player on a team's roster. [check] gets the player's stints in the event's season, oldest first, and
-     * throws to refuse; the player stays locked until the insert, so two simultaneous adds can't both pass.
-     */
+    /** Oldest first. */
+    fun getStintsInSeason(
+        playerId: PlayerId,
+        eventId: EventId,
+    ): List<RosterStint>
+
     fun insertPlayerTeamLink(
         teamId: TeamId,
         eventId: EventId,
         playerId: PlayerId,
-        check: (List<RosterStint>) -> Unit,
     )
 
     /** Ends the player's active stint, keeping it as history. @return false if they weren't on the roster. */
@@ -68,4 +69,15 @@ interface ITeamRepository {
         eventId: EventId,
         playerId: PlayerId,
     ): Boolean
+
+    fun getCaptainId(
+        teamId: TeamId,
+        eventId: EventId,
+    ): PlayerId?
+
+    fun setCaptain(
+        teamId: TeamId,
+        eventId: EventId,
+        playerId: PlayerId,
+    )
 }

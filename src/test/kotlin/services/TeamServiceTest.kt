@@ -1,5 +1,6 @@
 package services
 
+import com.lowbudgetlcs.domain.ConflictException
 import com.lowbudgetlcs.domain.PatchField
 import com.lowbudgetlcs.domain.account.models.Account
 import com.lowbudgetlcs.domain.account.models.types.AccountId
@@ -10,6 +11,7 @@ import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.player.models.types.PlayerName
 import com.lowbudgetlcs.domain.team.TeamService
 import com.lowbudgetlcs.domain.team.models.NewTeam
+import com.lowbudgetlcs.domain.team.models.RosterStint
 import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.TeamUpdate
 import com.lowbudgetlcs.domain.team.models.toTeamId
@@ -155,6 +157,7 @@ class TeamServiceTest :
             every { teamRepo.isInEvent(team.id, eventId) } returns true
             every { playerRepo.getRoster(team.id, eventId) } returns listOf(linked, unlinked)
             every { accountRepo.getByPlayerIds(listOf(linked.id, unlinked.id)) } returns listOf(account)
+            every { teamRepo.getCaptainId(team.id, eventId) } returns null
 
             service.getTeamWithPlayers(team.id, eventId).players.map { it.id to it.accounts } shouldContainExactly
                 listOf(linked.id to listOf(account), unlinked.id to emptyList())
@@ -170,6 +173,7 @@ class TeamServiceTest :
             shouldThrow<NoSuchElementException> { service.getTeamWithPlayers(team.id, eventId) }
             shouldThrow<NoSuchElementException> { service.addPlayerToTeam(PlayerId(1), team.id, eventId) }
             shouldThrow<NoSuchElementException> { service.removePlayerFromTeam(PlayerId(1), team.id, eventId) }
+            shouldThrow<NoSuchElementException> { service.setCaptain(PlayerId(1), team.id, eventId) }
         }
 
         "removing a player who is not on the roster is not found" {
@@ -179,8 +183,38 @@ class TeamServiceTest :
             every { teamRepo.getById(team.id) } returns team
             every { teamRepo.isInEvent(team.id, eventId) } returns true
             every { playerRepo.getById(player.id) } returns player
+            every { teamRepo.getCaptainId(team.id, eventId) } returns null
             every { teamRepo.endPlayerTeamLink(team.id, eventId, player.id) } returns false
 
             shouldThrow<NoSuchElementException> { service.removePlayerFromTeam(player.id, team.id, eventId) }
+        }
+
+        "a refused roster change writes nothing" {
+            val team = Team(TeamId(1), "Lurkers".toTeamName(), null)
+            val captain = Player(PlayerId(3), PlayerName("ruuffian"))
+            val outsider = Player(PlayerId(4), PlayerName("outsider"))
+            val eventId = EventId(9)
+            every { teamRepo.getById(team.id) } returns team
+            every { teamRepo.isInEvent(team.id, eventId) } returns true
+            every { playerRepo.getById(captain.id) } returns captain
+            every { playerRepo.getById(outsider.id) } returns outsider
+            every { playerRepo.getRoster(team.id, eventId) } returns listOf(captain)
+            every { accountRepo.getByPlayerIds(any()) } returns emptyList()
+            every { teamRepo.getCaptainId(team.id, eventId) } returns captain.id
+            every { teamRepo.getStintsInSeason(outsider.id, eventId) } returns
+                listOf(RosterStint(TeamId(2), eventId, active = true))
+
+            shouldThrow<ConflictException> { service.addPlayerToTeam(outsider.id, team.id, eventId) }.reason shouldBe
+                "ALREADY_ROSTERED"
+            shouldThrow<ConflictException> { service.removePlayerFromTeam(captain.id, team.id, eventId) }
+                .reason shouldBe "CAPTAIN_REQUIRES_REPLACEMENT"
+            shouldThrow<NoSuchElementException> { service.setCaptain(outsider.id, team.id, eventId) }
+            service.setCaptain(captain.id, team.id, eventId).captainId shouldBe captain.id
+
+            verify(exactly = 0) {
+                teamRepo.insertPlayerTeamLink(any(), any(), any())
+                teamRepo.endPlayerTeamLink(any(), any(), any())
+                teamRepo.setCaptain(any(), any(), any())
+            }
         }
     })

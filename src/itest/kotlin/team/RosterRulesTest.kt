@@ -23,6 +23,7 @@ import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.repositories.account.AccountRepository
 import com.lowbudgetlcs.repositories.event.EventRepository
 import com.lowbudgetlcs.repositories.eventgroup.EventGroupRepository
+import com.lowbudgetlcs.repositories.history.HistoryRepository
 import com.lowbudgetlcs.repositories.player.PlayerRepository
 import com.lowbudgetlcs.repositories.team.TeamRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -90,6 +91,28 @@ class RosterRulesTest :
                 .orderBy(PLAYERS_TO_TEAM.ID)
                 .fetch { it.teamId to (it.leftAt != null) }
 
+        fun newRoster(
+            name: String,
+            roster: List<PlayerId>,
+        ): TeamId {
+            val team = teams.insert(NewTeam(name.toTeamName()))!!.id
+            listOf(division, otherDivision).forEach { event ->
+                teams.addToEvent(team, event)
+                roster.forEach { service.addPlayerToTeam(it, team, event) }
+            }
+            return team
+        }
+
+        fun captaincies(
+            team: TeamId,
+            event: EventId,
+        ) = HistoryRepository(dsl)
+            .getByTeam(team)
+            .single { it.event.id == event }
+            .roster
+            .flatMap { member -> member.captainStints.map { member.id to it } }
+            .sortedBy { (_, stint) -> stint.startedAt }
+
         beforeSpec {
             val groups = EventGroupRepository(dsl)
             val season = groups.insert(NewEventGroup("Season 17".toEventGroupName()))!!.id
@@ -155,5 +178,79 @@ class RosterRulesTest :
             service.removePlayerFromTeam(player, a, division)
             teams.getTeamIdsByPuuids(listOf(Puuid(PUUID)), division) shouldContainExactly listOf(a)
             teams.getTeamIdsByPuuids(listOf(Puuid(PUUID)), nextSeason) shouldContainExactly listOf(b)
+        }
+
+        "a captain is transferred, not removed, and past captaincies are kept" {
+            val (first, second) = listOf("first", "second").map(::newPlayer)
+            val team = newRoster("Transfers", listOf(first, second))
+            service.getTeamWithPlayers(team, division).captainId shouldBe null
+            service.setCaptain(first, team, division).captainId shouldBe first
+            service.setCaptain(first, team, division)
+            captaincies(team, division).size shouldBe 1
+
+            shouldThrow<ConflictException> { service.removePlayerFromTeam(first, team, division) }.reason shouldBe
+                "CAPTAIN_REQUIRES_REPLACEMENT"
+            service.setCaptain(second, team, division).captainId shouldBe second
+            service.removePlayerFromTeam(first, team, division).players.map { it.id } shouldContainExactly
+                listOf(second)
+            captaincies(team, division).map { it.first to (it.second.endedAt == null) } shouldContainExactly
+                listOf(first to false, second to true)
+        }
+
+        "only a player on the active roster can be captain" {
+            val (captain, former) = listOf("current", "former").map(::newPlayer)
+            val team = newRoster("Actives", listOf(captain, former))
+            service.setCaptain(captain, team, division)
+            service.removePlayerFromTeam(former, team, division)
+
+            shouldThrow<NoSuchElementException> { service.setCaptain(former, team, division) }
+            shouldThrow<NoSuchElementException> { service.setCaptain(newPlayer("outsider"), team, division) }
+            teams.getCaptainId(team, division) shouldBe captain
+        }
+
+        "each event has its own captain" {
+            val (first, second) = listOf("regular", "playoffs").map(::newPlayer)
+            val team = newRoster("Split", listOf(first, second))
+            service.setCaptain(first, team, division)
+            service.setCaptain(second, team, otherDivision)
+            teams.getCaptainId(team, division) shouldBe first
+
+            service.setCaptain(second, team, division)
+            service.setCaptain(first, team, otherDivision)
+            teams.getCaptainId(team, division) shouldBe second
+            service.removePlayerFromTeam(first, team, division)
+            teams.getCaptainId(team, otherDivision) shouldBe first
+        }
+
+        "simultaneous transfers leave one captain and stints that follow each other" {
+            val roster = (1..4).map { newPlayer("racer $it") }
+            val team = newRoster("Racers", roster)
+            coroutineScope {
+                List(5) { roster }
+                    .flatten()
+                    .map { async(Dispatchers.IO) { service.setCaptain(it, team, division) } }
+                    .awaitAll()
+            }
+            val stints = captaincies(team, division).map { (_, stint) -> stint }
+            stints.count { it.endedAt == null } shouldBe 1
+            stints.zipWithNext().all { (earlier, later) ->
+                earlier.startedAt <= earlier.endedAt!! && earlier.endedAt!! <= later.startedAt
+            } shouldBe true
+        }
+
+        "a transfer racing a removal never leaves a captain off the roster" {
+            repeat(20) { round ->
+                val (captain, heir) = listOf("captain $round", "heir $round").map(::newPlayer)
+                val team = newRoster("Round $round", listOf(captain, heir))
+                service.setCaptain(captain, team, division)
+                coroutineScope {
+                    listOf(
+                        async(Dispatchers.IO) { runCatching { service.setCaptain(heir, team, division) } },
+                        async(Dispatchers.IO) { runCatching { service.removePlayerFromTeam(heir, team, division) } },
+                    ).awaitAll()
+                }
+                val current = service.getTeamWithPlayers(team, division)
+                current.players.count { it.id == current.captainId } shouldBe 1
+            }
         }
     })

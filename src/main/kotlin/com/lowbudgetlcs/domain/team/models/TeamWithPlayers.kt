@@ -2,6 +2,7 @@ package com.lowbudgetlcs.domain.team.models
 
 import com.lowbudgetlcs.domain.event.models.types.EventId
 import com.lowbudgetlcs.domain.player.models.PlayerWithAccounts
+import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
 
@@ -12,4 +13,5 @@ data class TeamWithPlayers(
     val logo: String?,
     val eventId: EventId,
     val players: List<PlayerWithAccounts>,
+    val captainId: PlayerId?,
 )

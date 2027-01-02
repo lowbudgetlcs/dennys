@@ -38,4 +38,10 @@ interface ITeamService {
         teamId: TeamId,
         eventId: EventId,
     ): TeamWithPlayers
+
+    fun setCaptain(
+        playerId: PlayerId,
+        teamId: TeamId,
+        eventId: EventId,
+    ): TeamWithPlayers
 }

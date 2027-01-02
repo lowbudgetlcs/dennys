@@ -30,11 +30,13 @@ import org.jooq.impl.Internal
 import org.jooq.impl.SQLDataType
 import org.jooq.impl.TableImpl
 import org.jooq.storage.Dennys
+import org.jooq.storage.keys.CAPTAIN_STINTS__CAPTAIN_STINTS_PLAYER_ID_FKEY
 import org.jooq.storage.keys.PLAYERS_DISCORD_ID_KEY
 import org.jooq.storage.keys.PLAYERS_NAME_KEY
 import org.jooq.storage.keys.PLAYERS_PKEY
 import org.jooq.storage.keys.PLAYERS_TO_TEAM__PLAYERS_TO_TEAM_PLAYER_FKEY
 import org.jooq.storage.keys.RIOT_ACCOUNTS__RIOT_ACCOUNTS_PLAYER_ID_FKEY
+import org.jooq.storage.tables.CaptainStints.CaptainStintsPath
 import org.jooq.storage.tables.PlayersToTeam.PlayersToTeamPath
 import org.jooq.storage.tables.RiotAccounts.RiotAccountsPath
 import org.jooq.storage.tables.records.PlayersRecord
@@ -127,6 +129,22 @@ open class Players(
     override fun getIdentity(): Identity<PlayersRecord, Int?> = super.getIdentity() as Identity<PlayersRecord, Int?>
     override fun getPrimaryKey(): UniqueKey<PlayersRecord> = PLAYERS_PKEY
     override fun getUniqueKeys(): List<UniqueKey<PlayersRecord>> = listOf(PLAYERS_DISCORD_ID_KEY, PLAYERS_NAME_KEY)
+
+    private lateinit var _captainStints: CaptainStintsPath
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>dennys.captain_stints</code> table
+     */
+    fun captainStints(): CaptainStintsPath {
+        if (!this::_captainStints.isInitialized)
+            _captainStints = CaptainStintsPath(this, null, CAPTAIN_STINTS__CAPTAIN_STINTS_PLAYER_ID_FKEY.inverseKey)
+
+        return _captainStints;
+    }
+
+    val captainStints: CaptainStintsPath
+        get(): CaptainStintsPath = captainStints()
 
     private lateinit var _playersToTeam: PlayersToTeamPath
 

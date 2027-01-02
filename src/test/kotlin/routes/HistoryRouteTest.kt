@@ -15,6 +15,7 @@ import com.lowbudgetlcs.domain.history.models.HistoryEntry
 import com.lowbudgetlcs.domain.history.models.PlayedGame
 import com.lowbudgetlcs.domain.history.models.PlayedSeries
 import com.lowbudgetlcs.domain.history.models.RosterMember
+import com.lowbudgetlcs.domain.history.models.Stint
 import com.lowbudgetlcs.domain.history.models.TeamSeason
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.player.models.types.PlayerName
@@ -66,7 +67,15 @@ private val SEASON =
                 eventStages = setOf(EventStage.REGULAR_SEASON),
             ),
         team = TEAM,
-        roster = listOf(RosterMember(PlayerId(7), PlayerName("ruuffian"), JOINED)),
+        roster =
+            listOf(
+                RosterMember(
+                    PlayerId(7),
+                    PlayerName("ruuffian"),
+                    Stint(JOINED),
+                    captainStints = listOf(Stint(JOINED)),
+                ),
+            ),
         series =
             listOf(
                 PlayedSeries(
@@ -107,7 +116,7 @@ class HistoryRouteTest :
     StringSpec({
         "a player's history serializes the stint, roster, series and games" {
             val service = mockk<IHistoryService>()
-            every { service.getPlayerHistory(PlayerId(7)) } returns listOf(HistoryEntry(SEASON, JOINED))
+            every { service.getPlayerHistory(PlayerId(7)) } returns listOf(HistoryEntry(SEASON, Stint(JOINED)))
             testApplication {
                 serve(service)
                 val response = client.get("/player/7/history")
@@ -121,7 +130,8 @@ class HistoryRouteTest :
                 entry["joinedAt"].toString() shouldBe "\"2026-08-11T00:00:00Z\""
                 entry["leftAt"].toString() shouldBe "null"
                 entry["roster"].toString() shouldBe
-                    """[{"id":7,"name":"ruuffian","joinedAt":"2026-08-11T00:00:00Z","leftAt":null}]"""
+                    """[{"id":7,"name":"ruuffian","joinedAt":"2026-08-11T00:00:00Z","leftAt":null,""" +
+                    """"captainStints":[{"startedAt":"2026-08-11T00:00:00Z","endedAt":null}]}]"""
                 val series = entry["series"]!!.jsonArray.single().jsonObject
                 series["winnerTeamId"].toString() shouldBe "45"
                 series["games"]!!.jsonArray.size shouldBe 1

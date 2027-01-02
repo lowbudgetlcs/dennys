@@ -1,9 +1,10 @@
 package com.lowbudgetlcs.api.dto.teams
 
 import com.lowbudgetlcs.api.dto.UNSET_PATCH_FIELD
-import com.lowbudgetlcs.api.dto.players.toDto
+import com.lowbudgetlcs.api.dto.accounts.toDto
 import com.lowbudgetlcs.domain.PatchField
 import com.lowbudgetlcs.domain.event.models.toEventId
+import com.lowbudgetlcs.domain.player.models.PlayerWithAccounts
 import com.lowbudgetlcs.domain.team.models.NewTeam
 import com.lowbudgetlcs.domain.team.models.Team
 import com.lowbudgetlcs.domain.team.models.TeamQuery
@@ -36,7 +37,16 @@ fun TeamWithPlayers.toDto(): TeamWithPlayersDto =
         name = name.value,
         logo = logo,
         eventId = eventId.value,
-        players = players.map { it.toDto() },
+        players = players.map { it.toRosterPlayerDto(isCaptain = it.id == captainId) },
+    )
+
+private fun PlayerWithAccounts.toRosterPlayerDto(isCaptain: Boolean): RosterPlayerDto =
+    RosterPlayerDto(
+        id = id.value,
+        name = name.value,
+        discordId = discordId?.value?.toString(),
+        accounts = accounts.map { it.toDto() },
+        isCaptain = isCaptain,
     )
 
 fun PatchTeamDto.toTeamUpdate(): TeamUpdate =

@@ -23,6 +23,13 @@ class TeamResources(
     )
 
     @Serializable
+    @Resource("{teamId}/captain")
+    data class ByIdCaptain(
+        val parent: TeamResources = TeamResources(),
+        val teamId: Int,
+    )
+
+    @Serializable
     @Resource("{teamId}/players")
     data class ByIdPlayers(
         val parent: TeamResources = TeamResources(),

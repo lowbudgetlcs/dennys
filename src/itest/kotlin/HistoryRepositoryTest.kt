@@ -182,12 +182,11 @@ class HistoryRepositoryTest :
             queries.get() shouldBe 1
 
             onA.season.team shouldBe a
-            onA.joinedAt.shouldNotBeNull()
-            onA.leftAt.shouldNotBeNull()
+            onA.stint?.endedAt.shouldNotBeNull()
             onA.seriesIds() shouldContainExactly listOf(beforeMove)
 
             onB.season.team shouldBe b
-            onB.leftAt shouldBe null
+            onB.stint.shouldNotBeNull().endedAt shouldBe null
             onB.seriesIds() shouldContainExactly listOf(afterMove, selfReported)
         }
 
@@ -207,7 +206,8 @@ class HistoryRepositoryTest :
             current.season.roster.map { it.id } shouldContainExactly listOf(mover)
             current.season.roster
                 .single()
-                .leftAt
+                .stint
+                ?.endedAt
                 .shouldNotBeNull()
 
             old.season.event.id shouldBe oldSeason
@@ -215,10 +215,44 @@ class HistoryRepositoryTest :
             old.season.series.shouldBeEmpty()
         }
 
+        "captaincies belong to the roster stint they started in, in both histories, from one query" {
+            val captain = players.insert(NewPlayer("captain".toPlayerName()))!!.id
+            val successor = players.insert(NewPlayer("successor".toPlayerName()))!!.id
+            val team = teams.insert(NewTeam("Captained".toTeamName()))!!.id
+            listOf(season, oldSeason).forEach { event ->
+                teams.addToEvent(team, event)
+                rosters.addPlayerToTeam(captain, team, event)
+                rosters.setCaptain(captain, team, event)
+            }
+            rosters.addPlayerToTeam(successor, team, season)
+            rosters.setCaptain(successor, team, season)
+            rosters.removePlayerFromTeam(captain, team, season)
+            rosters.addPlayerToTeam(captain, team, season)
+
+            queries.set(0)
+            val (rejoined, first, old) = history.getPlayerHistory(captain)
+            queries.get() shouldBe 1
+            old.season.event.id shouldBe oldSeason
+            old.season.roster
+                .single()
+                .captainStints
+                .single()
+                .endedAt shouldBe null
+
+            val roster = first.season.roster
+            roster.map { it.id to it.captainStints.map { stint -> stint.endedAt == null } } shouldContainExactly
+                listOf(captain to listOf(false), successor to listOf(true), captain to emptyList())
+            rejoined.season.roster shouldBe roster
+            history
+                .getTeamHistory(team)
+                .first()
+                .season.roster shouldBe roster
+        }
+
         "someone who played without being rostered appears without dates, in both histories" {
             val entry = history.getPlayerHistory(substitute).single()
             entry.season.team shouldBe b
-            entry.joinedAt shouldBe null
+            entry.stint shouldBe null
             entry.seriesIds() shouldContainExactly listOf(beforeMove)
 
             val roster =
@@ -226,7 +260,7 @@ class HistoryRepositoryTest :
                     .getTeamHistory(b.id)
                     .single()
                     .season.roster
-            roster.map { it.id to (it.joinedAt != null) } shouldContainExactly
+            roster.map { it.id to (it.stint != null) } shouldContainExactly
                 listOf(mover to true, substitute to false)
         }
     })
