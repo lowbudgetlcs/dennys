@@ -7,14 +7,15 @@ import com.lowbudgetlcs.api.dto.teams.toDto
 import com.lowbudgetlcs.domain.history.models.HistoryEntry
 import com.lowbudgetlcs.domain.history.models.PlayedSeries
 import com.lowbudgetlcs.domain.history.models.RosterMember
+import com.lowbudgetlcs.domain.history.models.Stint
 
 fun HistoryEntry.toDto(): HistoryEntryDto =
     HistoryEntryDto(
         eventGroup = season.eventGroup?.toDto(),
         event = season.event.toDto(),
         team = season.team.toDto(),
-        joinedAt = joinedAt,
-        leftAt = leftAt,
+        joinedAt = stint?.startedAt,
+        leftAt = stint?.endedAt,
         roster = season.roster.map { it.toDto() },
         series = season.series.map { it.toDto() },
     )
@@ -23,10 +24,12 @@ fun RosterMember.toDto(): RosterMemberDto =
     RosterMemberDto(
         id = id.value,
         name = name.value,
-        joinedAt = joinedAt,
-        leftAt = leftAt,
-        captainStints = captainStints.map { CaptainStintDto(it.startedAt, it.endedAt) },
+        joinedAt = stint?.startedAt,
+        leftAt = stint?.endedAt,
+        captainStints = captainStints.map { it.toDto() },
     )
+
+fun Stint.toDto(): StintDto = StintDto(startedAt, endedAt)
 
 fun PlayedSeries.toDto(): HistorySeriesDto =
     HistorySeriesDto(

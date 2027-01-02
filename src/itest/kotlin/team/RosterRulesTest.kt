@@ -23,6 +23,7 @@ import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.repositories.account.AccountRepository
 import com.lowbudgetlcs.repositories.event.EventRepository
 import com.lowbudgetlcs.repositories.eventgroup.EventGroupRepository
+import com.lowbudgetlcs.repositories.history.HistoryRepository
 import com.lowbudgetlcs.repositories.player.PlayerRepository
 import com.lowbudgetlcs.repositories.team.TeamRepository
 import io.kotest.assertions.throwables.shouldThrow
@@ -38,7 +39,6 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import org.jooq.SQLDialect
 import org.jooq.impl.DSL
-import org.jooq.storage.tables.references.CAPTAIN_STINTS
 import org.jooq.storage.tables.references.PLAYERS_TO_TEAM
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.MountableFile
@@ -91,7 +91,6 @@ class RosterRulesTest :
                 .orderBy(PLAYERS_TO_TEAM.ID)
                 .fetch { it.teamId to (it.leftAt != null) }
 
-        /** A team entered in both divisions, with every player on both rosters. */
         fun newRoster(
             name: String,
             roster: List<PlayerId>,
@@ -107,12 +106,12 @@ class RosterRulesTest :
         fun captaincies(
             team: TeamId,
             event: EventId,
-        ) = dsl
-            .selectFrom(CAPTAIN_STINTS)
-            .where(CAPTAIN_STINTS.TEAM_ID.eq(team.value))
-            .and(CAPTAIN_STINTS.EVENT_ID.eq(event.value))
-            .orderBy(CAPTAIN_STINTS.ID)
-            .fetch()
+        ) = HistoryRepository(dsl)
+            .getByTeam(team)
+            .single { it.event.id == event }
+            .roster
+            .flatMap { member -> member.captainStints.map { member.id to it } }
+            .sortedBy { (_, stint) -> stint.startedAt }
 
         beforeSpec {
             val groups = EventGroupRepository(dsl)
@@ -194,8 +193,8 @@ class RosterRulesTest :
             service.setCaptain(second, team, division).captainId shouldBe second
             service.removePlayerFromTeam(first, team, division).players.map { it.id } shouldContainExactly
                 listOf(second)
-            captaincies(team, division).map { it.playerId to (it.endedAt == null) } shouldContainExactly
-                listOf(first.value to false, second.value to true)
+            captaincies(team, division).map { it.first to (it.second.endedAt == null) } shouldContainExactly
+                listOf(first to false, second to true)
         }
 
         "only a player on the active roster can be captain" {
@@ -232,10 +231,10 @@ class RosterRulesTest :
                     .map { async(Dispatchers.IO) { service.setCaptain(it, team, division) } }
                     .awaitAll()
             }
-            val stints = captaincies(team, division)
+            val stints = captaincies(team, division).map { (_, stint) -> stint }
             stints.count { it.endedAt == null } shouldBe 1
             stints.zipWithNext().all { (earlier, later) ->
-                earlier.startedAt!! <= earlier.endedAt!! && earlier.endedAt!! <= later.startedAt!!
+                earlier.startedAt <= earlier.endedAt!! && earlier.endedAt!! <= later.startedAt
             } shouldBe true
         }
 

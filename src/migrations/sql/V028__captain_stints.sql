@@ -6,8 +6,7 @@ CREATE TABLE captain_stints (
   player_id INTEGER NOT NULL REFERENCES players (id) ON DELETE CASCADE,
   team_id INTEGER NOT NULL,
   event_id INTEGER NOT NULL,
-  -- Not now(): it is fixed when the transaction starts, so a transfer that waited could end a stint before it began.
-  started_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   ended_at TIMESTAMPTZ,
 
   FOREIGN KEY (team_id, event_id) REFERENCES team_events (team_id, event_id) ON DELETE CASCADE

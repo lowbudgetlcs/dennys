@@ -11,11 +11,11 @@ import com.lowbudgetlcs.domain.event.models.toRiotTournamentId
 import com.lowbudgetlcs.domain.event.models.types.EventStage
 import com.lowbudgetlcs.domain.event.models.types.EventStatus
 import com.lowbudgetlcs.domain.history.IHistoryService
-import com.lowbudgetlcs.domain.history.models.CaptainStint
 import com.lowbudgetlcs.domain.history.models.HistoryEntry
 import com.lowbudgetlcs.domain.history.models.PlayedGame
 import com.lowbudgetlcs.domain.history.models.PlayedSeries
 import com.lowbudgetlcs.domain.history.models.RosterMember
+import com.lowbudgetlcs.domain.history.models.Stint
 import com.lowbudgetlcs.domain.history.models.TeamSeason
 import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.player.models.types.PlayerName
@@ -72,8 +72,8 @@ private val SEASON =
                 RosterMember(
                     PlayerId(7),
                     PlayerName("ruuffian"),
-                    JOINED,
-                    captainStints = listOf(CaptainStint(JOINED, null)),
+                    Stint(JOINED),
+                    captainStints = listOf(Stint(JOINED)),
                 ),
             ),
         series =
@@ -116,7 +116,7 @@ class HistoryRouteTest :
     StringSpec({
         "a player's history serializes the stint, roster, series and games" {
             val service = mockk<IHistoryService>()
-            every { service.getPlayerHistory(PlayerId(7)) } returns listOf(HistoryEntry(SEASON, JOINED))
+            every { service.getPlayerHistory(PlayerId(7)) } returns listOf(HistoryEntry(SEASON, Stint(JOINED)))
             testApplication {
                 serve(service)
                 val response = client.get("/player/7/history")

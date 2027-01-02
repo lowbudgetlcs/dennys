@@ -11,6 +11,7 @@ import com.lowbudgetlcs.domain.history.models.HistoryEntry
 import com.lowbudgetlcs.domain.history.models.PlayedGame
 import com.lowbudgetlcs.domain.history.models.PlayedSeries
 import com.lowbudgetlcs.domain.history.models.RosterMember
+import com.lowbudgetlcs.domain.history.models.Stint
 import com.lowbudgetlcs.domain.history.models.TeamSeason
 import com.lowbudgetlcs.domain.history.models.entriesFor
 import com.lowbudgetlcs.domain.history.models.newestFirst
@@ -83,7 +84,7 @@ class TeamSeasonTest :
         "match data decides which games a player is credited with" {
             val season =
                 season(
-                    listOf(PLAYER.copy(joinedAt = day(0)), OTHER.copy(joinedAt = day(0))),
+                    listOf(PLAYER.copy(stint = Stint(day(0))), OTHER.copy(stint = Stint(day(0)))),
                     series(1, day = 1, players = listOf(PLAYER)),
                     series(2, day = 2, players = listOf(OTHER)),
                 )
@@ -93,7 +94,7 @@ class TeamSeasonTest :
         "without match data, the team's games during the stint count" {
             val season =
                 season(
-                    listOf(PLAYER.copy(joinedAt = day(2), leftAt = day(4))),
+                    listOf(PLAYER.copy(stint = Stint(day(2), day(4)))),
                     series(1, day = 1, players = null),
                     series(2, day = 3, players = null),
                     series(3, day = 5, players = null),
@@ -105,38 +106,38 @@ class TeamSeasonTest :
             val season =
                 season(
                     listOf(
-                        PLAYER.copy(joinedAt = day(1), leftAt = day(3)),
-                        PLAYER.copy(joinedAt = day(5)),
+                        PLAYER.copy(stint = Stint(day(1), day(3))),
+                        PLAYER.copy(stint = Stint(day(5))),
                     ),
                     series(1, day = 2, players = listOf(PLAYER)),
                     series(2, day = 6, players = listOf(PLAYER)),
                     series(3, day = 6, players = null),
                 )
-            season.entriesFor(PLAYER.id).map { it.joinedAt to it.seriesIds() } shouldContainExactly
+            season.entriesFor(PLAYER.id).map { it.stint?.startedAt to it.seriesIds() } shouldContainExactly
                 listOf(day(1) to listOf(1), day(5) to listOf(2, 3))
         }
 
         "a game played before being added to the roster counts toward the first stint" {
             val season =
-                season(listOf(PLAYER.copy(joinedAt = day(2))), series(1, day = 1, players = listOf(PLAYER)))
+                season(listOf(PLAYER.copy(stint = Stint(day(2)))), series(1, day = 1, players = listOf(PLAYER)))
             season.entriesFor(PLAYER.id).single().seriesIds() shouldContainExactly listOf(1)
         }
 
         "a player who was never rostered has an entry without dates, for the games match data shows" {
             val season =
                 season(
-                    listOf(OTHER.copy(joinedAt = day(0))),
+                    listOf(OTHER.copy(stint = Stint(day(0)))),
                     series(1, day = 1, players = listOf(PLAYER)),
                     series(2, day = 2, players = null),
                 )
             val entry = season.entriesFor(PLAYER.id).single()
-            entry.joinedAt shouldBe null
+            entry.stint shouldBe null
             entry.seriesIds() shouldContainExactly listOf(1)
             entry.season.roster.map { it.id } shouldContainExactly listOf(OTHER.id, PLAYER.id)
         }
 
         "a rostered player who hasn't played still has an entry" {
-            val season = season(listOf(PLAYER.copy(joinedAt = day(0))), series(1, day = 1, players = listOf(OTHER)))
+            val season = season(listOf(PLAYER.copy(stint = Stint(day(0)))), series(1, day = 1, players = listOf(OTHER)))
             season
                 .entriesFor(PLAYER.id)
                 .single()
@@ -145,7 +146,7 @@ class TeamSeasonTest :
         }
 
         "an unrostered player is listed once, and a rostered one isn't repeated" {
-            val rostered = OTHER.copy(joinedAt = day(0))
+            val rostered = OTHER.copy(stint = Stint(day(0)))
             val season =
                 season(
                     listOf(rostered),
@@ -158,8 +159,8 @@ class TeamSeasonTest :
         "history is ordered by newest event, then newest stint" {
             val old = HistoryEntry(season(emptyList()))
             val new = HistoryEntry(season(emptyList()).copy(event = event(9, day(30))))
-            val firstStint = old.copy(joinedAt = day(1))
-            val secondStint = old.copy(joinedAt = day(2))
+            val firstStint = old.copy(stint = Stint(day(1)))
+            val secondStint = old.copy(stint = Stint(day(2)))
             listOf(firstStint, new, old, secondStint).newestFirst() shouldContainExactly
                 listOf(new, secondStint, firstStint, old)
         }

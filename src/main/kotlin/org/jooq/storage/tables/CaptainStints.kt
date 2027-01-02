@@ -103,7 +103,7 @@ open class CaptainStints(
     /**
      * The column <code>dennys.captain_stints.started_at</code>.
      */
-    val STARTED_AT: TableField<CaptainStintsRecord, Instant?> = createField(DSL.name("started_at"), SQLDataType.INSTANT.nullable(false).defaultValue(DSL.field(DSL.raw("clock_timestamp()"), SQLDataType.INSTANT)), this, "")
+    val STARTED_AT: TableField<CaptainStintsRecord, Instant?> = createField(DSL.name("started_at"), SQLDataType.INSTANT.nullable(false).defaultValue(DSL.field(DSL.raw("now()"), SQLDataType.INSTANT)), this, "")
 
     /**
      * The column <code>dennys.captain_stints.ended_at</code>.

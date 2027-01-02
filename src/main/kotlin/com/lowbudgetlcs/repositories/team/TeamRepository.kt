@@ -18,7 +18,6 @@ import org.jooq.Record
 import org.jooq.impl.DSL
 import org.jooq.storage.tables.references.CAPTAIN_STINTS
 import org.jooq.storage.tables.references.EVENTS
-import org.jooq.storage.tables.references.PLAYERS
 import org.jooq.storage.tables.references.PLAYERS_TO_TEAM
 import org.jooq.storage.tables.references.RIOT_ACCOUNTS
 import org.jooq.storage.tables.references.TEAMS
@@ -134,123 +133,88 @@ class TeamRepository(
             .and(TEAM_EVENTS.EVENT_ID.eq(eventId.value))
             .execute() > 0
 
+    /** A season is an event group; an event without one is a season of its own. */
+    override fun getStintsInSeason(
+        playerId: PlayerId,
+        eventId: EventId,
+    ): List<RosterStint> {
+        val joined = EVENTS.`as`("joined")
+        return dsl
+            .select(PLAYERS_TO_TEAM.TEAM_ID, PLAYERS_TO_TEAM.EVENT_ID, PLAYERS_TO_TEAM.LEFT_AT)
+            .from(PLAYERS_TO_TEAM)
+            .join(EVENTS)
+            .on(EVENTS.ID.eq(PLAYERS_TO_TEAM.EVENT_ID))
+            .join(joined)
+            .on(joined.ID.eq(eventId.value))
+            .where(PLAYERS_TO_TEAM.PLAYER_ID.eq(playerId.value))
+            .and(EVENTS.ID.eq(joined.ID).or(EVENTS.EVENT_GROUP_ID.eq(joined.EVENT_GROUP_ID)))
+            .orderBy(PLAYERS_TO_TEAM.ID)
+            .fetch { RosterStint(TeamId(it.value1()!!), EventId(it.value2()!!), active = it.value3() == null) }
+    }
+
     override fun insertPlayerTeamLink(
         teamId: TeamId,
         eventId: EventId,
         playerId: PlayerId,
-        check: (List<RosterStint>) -> Unit,
     ) {
-        dsl.transaction { t ->
-            val tx = t.dsl()
-            tx
-                .select(PLAYERS.ID)
-                .from(PLAYERS)
-                .where(PLAYERS.ID.eq(playerId.value))
-                .forUpdate()
-                .fetch()
-            check(tx.selectStintsInSeason(playerId, eventId))
-            tx
-                .insertInto(PLAYERS_TO_TEAM)
-                .set(PLAYERS_TO_TEAM.PLAYER_ID, playerId.value)
-                .set(PLAYERS_TO_TEAM.TEAM_ID, teamId.value)
-                .set(PLAYERS_TO_TEAM.EVENT_ID, eventId.value)
-                .execute()
-        }
+        dsl
+            .insertInto(PLAYERS_TO_TEAM)
+            .set(PLAYERS_TO_TEAM.PLAYER_ID, playerId.value)
+            .set(PLAYERS_TO_TEAM.TEAM_ID, teamId.value)
+            .set(PLAYERS_TO_TEAM.EVENT_ID, eventId.value)
+            .execute()
     }
 
     override fun endPlayerTeamLink(
         teamId: TeamId,
         eventId: EventId,
         playerId: PlayerId,
-        check: (captainId: PlayerId?) -> Unit,
     ): Boolean =
-        dsl.transactionResult { t ->
-            val tx = t.dsl()
-            tx.lockTeamEvent(teamId, eventId)
-            check(tx.selectCaptainId(teamId, eventId))
-            tx
-                .update(PLAYERS_TO_TEAM)
-                .set(PLAYERS_TO_TEAM.LEFT_AT, clockTimestamp)
-                .where(isOnRoster(teamId, eventId, playerId))
-                .execute() > 0
-        }
+        dsl
+            .update(PLAYERS_TO_TEAM)
+            .set(PLAYERS_TO_TEAM.LEFT_AT, DSL.currentInstant())
+            .where(PLAYERS_TO_TEAM.PLAYER_ID.eq(playerId.value))
+            .and(PLAYERS_TO_TEAM.TEAM_ID.eq(teamId.value))
+            .and(PLAYERS_TO_TEAM.EVENT_ID.eq(eventId.value))
+            .and(PLAYERS_TO_TEAM.LEFT_AT.isNull)
+            .execute() > 0
 
     override fun getCaptainId(
         teamId: TeamId,
         eventId: EventId,
-    ): PlayerId? = dsl.selectCaptainId(teamId, eventId)
+    ): PlayerId? =
+        dsl
+            .select(CAPTAIN_STINTS.PLAYER_ID)
+            .from(CAPTAIN_STINTS)
+            .where(CAPTAIN_STINTS.TEAM_ID.eq(teamId.value))
+            .and(CAPTAIN_STINTS.EVENT_ID.eq(eventId.value))
+            .and(CAPTAIN_STINTS.ENDED_AT.isNull)
+            .fetchOne { it.value1()?.toPlayerId() }
 
     override fun setCaptain(
         teamId: TeamId,
         eventId: EventId,
         playerId: PlayerId,
-    ): Boolean =
-        dsl.transactionResult { t ->
-            val tx = t.dsl()
-            tx.lockTeamEvent(teamId, eventId)
-            if (!tx.fetchExists(PLAYERS_TO_TEAM, isOnRoster(teamId, eventId, playerId))) {
-                return@transactionResult false
-            }
-            if (tx.selectCaptainId(teamId, eventId) != playerId) {
-                tx
-                    .update(CAPTAIN_STINTS)
-                    .set(CAPTAIN_STINTS.ENDED_AT, clockTimestamp)
-                    .where(isActiveCaptaincy(teamId, eventId))
-                    .execute()
-                tx
-                    .insertInto(CAPTAIN_STINTS)
-                    .set(CAPTAIN_STINTS.PLAYER_ID, playerId.value)
-                    .set(CAPTAIN_STINTS.TEAM_ID, teamId.value)
-                    .set(CAPTAIN_STINTS.EVENT_ID, eventId.value)
-                    .execute()
-            }
-            true
-        }
-
-    // Helper functions
-
-    // CURRENT_TIMESTAMP is the transaction's start, which can predate a change this transaction waited for.
-    private val clockTimestamp = DSL.field("clock_timestamp()", PLAYERS_TO_TEAM.LEFT_AT.dataType)
-
-    /** Serializes captain changes and roster removals, so the captain is always on the roster. */
-    private fun DSLContext.lockTeamEvent(
-        teamId: TeamId,
-        eventId: EventId,
     ) {
-        select(TEAM_EVENTS.TEAM_ID)
-            .from(TEAM_EVENTS)
-            .where(TEAM_EVENTS.TEAM_ID.eq(teamId.value))
-            .and(TEAM_EVENTS.EVENT_ID.eq(eventId.value))
-            .forNoKeyUpdate()
-            .fetch()
+        dsl.transaction { t ->
+            val tx = t.dsl()
+            tx
+                .update(CAPTAIN_STINTS)
+                .set(CAPTAIN_STINTS.ENDED_AT, DSL.currentInstant())
+                .where(CAPTAIN_STINTS.TEAM_ID.eq(teamId.value))
+                .and(CAPTAIN_STINTS.EVENT_ID.eq(eventId.value))
+                .and(CAPTAIN_STINTS.ENDED_AT.isNull)
+                .execute()
+            tx
+                .insertInto(CAPTAIN_STINTS)
+                .set(CAPTAIN_STINTS.PLAYER_ID, playerId.value)
+                .set(CAPTAIN_STINTS.TEAM_ID, teamId.value)
+                .set(CAPTAIN_STINTS.EVENT_ID, eventId.value)
+                .execute()
+        }
     }
 
-    private fun DSLContext.selectCaptainId(
-        teamId: TeamId,
-        eventId: EventId,
-    ): PlayerId? =
-        select(CAPTAIN_STINTS.PLAYER_ID)
-            .from(CAPTAIN_STINTS)
-            .where(isActiveCaptaincy(teamId, eventId))
-            .fetchOne { it.value1()?.toPlayerId() }
-
-    private fun isActiveCaptaincy(
-        teamId: TeamId,
-        eventId: EventId,
-    ) = CAPTAIN_STINTS.TEAM_ID
-        .eq(teamId.value)
-        .and(CAPTAIN_STINTS.EVENT_ID.eq(eventId.value))
-        .and(CAPTAIN_STINTS.ENDED_AT.isNull)
-
-    private fun isOnRoster(
-        teamId: TeamId,
-        eventId: EventId,
-        playerId: PlayerId,
-    ) = PLAYERS_TO_TEAM.PLAYER_ID
-        .eq(playerId.value)
-        .and(PLAYERS_TO_TEAM.TEAM_ID.eq(teamId.value))
-        .and(PLAYERS_TO_TEAM.EVENT_ID.eq(eventId.value))
-        .and(PLAYERS_TO_TEAM.LEFT_AT.isNull)
+    // Helper functions
 
     private fun insertTeamEvent(
         ctx: DSLContext,
@@ -263,24 +227,6 @@ class TeamRepository(
             .set(TEAM_EVENTS.EVENT_ID, eventId.value)
             .onConflictDoNothing()
             .execute()
-    }
-
-    /** A season is an event group; an event without one is a season of its own. */
-    private fun DSLContext.selectStintsInSeason(
-        playerId: PlayerId,
-        eventId: EventId,
-    ): List<RosterStint> {
-        val joined = EVENTS.`as`("joined")
-        return select(PLAYERS_TO_TEAM.TEAM_ID, PLAYERS_TO_TEAM.EVENT_ID, PLAYERS_TO_TEAM.LEFT_AT)
-            .from(PLAYERS_TO_TEAM)
-            .join(EVENTS)
-            .on(EVENTS.ID.eq(PLAYERS_TO_TEAM.EVENT_ID))
-            .join(joined)
-            .on(joined.ID.eq(eventId.value))
-            .where(PLAYERS_TO_TEAM.PLAYER_ID.eq(playerId.value))
-            .and(EVENTS.ID.eq(joined.ID).or(EVENTS.EVENT_GROUP_ID.eq(joined.EVENT_GROUP_ID)))
-            .orderBy(PLAYERS_TO_TEAM.ID)
-            .fetch { RosterStint(TeamId(it.value1()!!), EventId(it.value2()!!), active = it.value3() == null) }
     }
 
     private fun selectTeams() = dsl.select(TEAM_FIELDS).from(TEAMS)

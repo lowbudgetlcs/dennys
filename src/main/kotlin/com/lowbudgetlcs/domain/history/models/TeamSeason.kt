@@ -7,7 +7,6 @@ import com.lowbudgetlcs.domain.player.models.types.PlayerName
 import com.lowbudgetlcs.domain.series.game.models.Game
 import com.lowbudgetlcs.domain.series.models.Series
 import com.lowbudgetlcs.domain.team.models.Team
-import java.time.Instant
 
 /** Everything recorded for a team in one event. [roster] is oldest stint first, with one member per stint. */
 data class TeamSeason(
@@ -18,19 +17,12 @@ data class TeamSeason(
     val series: List<PlayedSeries>,
 )
 
-/** [joinedAt] is null for someone who played for the team without being rostered. */
+/** [stint] is null for someone who played for the team without being rostered. */
 data class RosterMember(
     val id: PlayerId,
     val name: PlayerName,
-    val joinedAt: Instant? = null,
-    val leftAt: Instant? = null,
-    val captainStints: List<CaptainStint> = emptyList(),
-)
-
-/** One spell as captain. [endedAt] is null while it is active. */
-data class CaptainStint(
-    val startedAt: Instant,
-    val endedAt: Instant?,
+    val stint: Stint? = null,
+    val captainStints: List<Stint> = emptyList(),
 )
 
 data class PlayedSeries(
@@ -47,15 +39,14 @@ data class PlayedGame(
 /** A team's season, or one player's stint in it. */
 data class HistoryEntry(
     val season: TeamSeason,
-    val joinedAt: Instant? = null,
-    val leftAt: Instant? = null,
+    val stint: Stint? = null,
 )
 
 fun List<HistoryEntry>.newestFirst(): List<HistoryEntry> =
     sortedWith(
         compareByDescending<HistoryEntry> { it.season.event.startDate }
             .thenByDescending { it.season.event.id.value }
-            .thenByDescending { it.joinedAt },
+            .thenByDescending { it.stint?.startedAt },
     )
 
 /** Adds the players who played without being rostered. */
@@ -73,24 +64,24 @@ fun TeamSeason.withUnrosteredPlayers(): TeamSeason {
 /** One entry per stint of the player, each with only the games they played in it. */
 fun TeamSeason.entriesFor(playerId: PlayerId): List<HistoryEntry> {
     val full = withUnrosteredPlayers()
-    val stints = full.roster.filter { it.id == playerId }
-    return stints.map { stint ->
+    val memberships = full.roster.filter { it.id == playerId }
+    return memberships.map { member ->
         val played =
             series
-                .map { s -> s.copy(games = s.games.filter { it.stintOf(playerId, stints) == stint }) }
+                .map { s -> s.copy(games = s.games.filter { it.membershipOf(playerId, memberships) == member }) }
                 .filter { it.games.isNotEmpty() }
-        HistoryEntry(full.copy(series = played), stint.joinedAt, stint.leftAt)
+        HistoryEntry(full.copy(series = played), member.stint)
     }
 }
 
-private fun PlayedGame.stintOf(
+private fun PlayedGame.membershipOf(
     playerId: PlayerId,
-    stints: List<RosterMember>,
+    memberships: List<RosterMember>,
 ): RosterMember? {
-    val latest = stints.lastOrNull { it.joinedAt != null && it.joinedAt <= game.createdAt }
+    val latest = memberships.lastOrNull { it.stint != null && it.stint.startedAt <= game.createdAt }
     return when {
-        players == null -> latest?.takeIf { it.leftAt == null || game.createdAt <= it.leftAt }
-        players.any { it.id == playerId } -> latest ?: stints.first()
+        players == null -> latest?.takeIf { it.stint?.endedAt == null || game.createdAt <= it.stint.endedAt }
+        players.any { it.id == playerId } -> latest ?: memberships.first()
         else -> null
     }
 }

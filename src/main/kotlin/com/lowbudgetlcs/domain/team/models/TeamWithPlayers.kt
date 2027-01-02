@@ -6,7 +6,7 @@ import com.lowbudgetlcs.domain.player.models.types.PlayerId
 import com.lowbudgetlcs.domain.team.models.types.TeamId
 import com.lowbudgetlcs.domain.team.models.types.TeamName
 
-/** A team with its roster in one event. [captainId] is null until a first captain is assigned. */
+/** A team with its roster in one event. */
 data class TeamWithPlayers(
     val id: TeamId,
     val name: TeamName,

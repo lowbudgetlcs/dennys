@@ -2938,7 +2938,7 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
   /api/v1/team/{teamId}/captain:
-    put:
+    patch:
       summary: Set a team's captain in an event
       description: |
         Requires: `teams:write`
@@ -5355,9 +5355,9 @@ components:
           type: array
           description: When the player was captain during this stint, oldest first. Empty if never.
           items:
-            $ref: "#/components/schemas/CaptainStintDto"
+            $ref: "#/components/schemas/StintDto"
 
-    CaptainStintDto:
+    StintDto:
       type: object
       required:
         - startedAt
@@ -5371,7 +5371,7 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: Null while the player is captain.
+          description: Null while the stint is active.
           example: null
 
     HistorySeriesDto:

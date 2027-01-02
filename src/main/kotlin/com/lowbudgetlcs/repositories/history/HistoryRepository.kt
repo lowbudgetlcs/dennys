@@ -1,9 +1,9 @@
 package com.lowbudgetlcs.repositories.history
 
-import com.lowbudgetlcs.domain.history.models.CaptainStint
 import com.lowbudgetlcs.domain.history.models.PlayedGame
 import com.lowbudgetlcs.domain.history.models.PlayedSeries
 import com.lowbudgetlcs.domain.history.models.RosterMember
+import com.lowbudgetlcs.domain.history.models.Stint
 import com.lowbudgetlcs.domain.history.models.TeamSeason
 import com.lowbudgetlcs.domain.player.models.toPlayerId
 import com.lowbudgetlcs.domain.player.models.toPlayerName
@@ -113,7 +113,7 @@ class HistoryRepository(
 
     // The fields below are correlated with the TEAMS and EVENTS rows of getSeasons.
 
-    /** Correlated with the PLAYERS_TO_TEAM row of [roster]: the captaincies that started during that stint. */
+    /** Correlated with the [roster] row instead. */
     private val captainStints =
         multiset(
             select(CAPTAIN_STINTS.STARTED_AT, CAPTAIN_STINTS.ENDED_AT)
@@ -124,7 +124,7 @@ class HistoryRepository(
                 .and(CAPTAIN_STINTS.STARTED_AT.ge(PLAYERS_TO_TEAM.JOINED_AT))
                 .and(PLAYERS_TO_TEAM.LEFT_AT.isNull.or(CAPTAIN_STINTS.STARTED_AT.le(PLAYERS_TO_TEAM.LEFT_AT)))
                 .orderBy(CAPTAIN_STINTS.ID),
-        ).`as`("captain_stints").convertFrom { rows -> rows.map { CaptainStint(it.value1()!!, it.value2()) } }
+        ).`as`("captain_stints").convertFrom { rows -> rows.map { Stint(it.value1()!!, it.value2()) } }
 
     private val roster =
         multiset(
@@ -136,7 +136,7 @@ class HistoryRepository(
                 .and(PLAYERS_TO_TEAM.EVENT_ID.eq(EVENTS.ID))
                 .orderBy(PLAYERS_TO_TEAM.ID),
         ).`as`("roster").convertFrom { rows ->
-            rows.map { rowToMember(it).copy(joinedAt = it.value3(), leftAt = it.value4(), captainStints = it.value5()) }
+            rows.map { rowToMember(it).copy(stint = Stint(it.value3()!!, it.value4()), captainStints = it.value5()) }
         }
 
     private val players =

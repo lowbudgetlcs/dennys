@@ -31,6 +31,9 @@ class TeamService(
 ) : ITeamService {
     private val logger: Logger = LoggerFactory.getLogger(this::class.java)
 
+    // shortcut: in-process lock, move to a DB lock if Denny's ever runs more than one container.
+    private val rosterWrites = Any()
+
     override fun getAllTeams(query: TeamQuery?): List<Team> {
         logger.debug("Fetching all teams...")
         return teamRepository.getAll().filterByString(query)
@@ -60,46 +63,51 @@ class TeamService(
         playerId: PlayerId,
         teamId: TeamId,
         eventId: EventId,
-    ): TeamWithPlayers {
-        logger.debug("Adding player '$playerId' to team '$teamId'...")
-        getTeamInEvent(teamId, eventId)
-        getPlayer(playerId)
-        teamRepository.insertPlayerTeamLink(teamId, eventId, playerId) { it.checkCanJoin(teamId, eventId) }
-        return getTeamWithPlayers(teamId, eventId)
-    }
+    ): TeamWithPlayers =
+        synchronized(rosterWrites) {
+            logger.debug("Adding player '$playerId' to team '$teamId'...")
+            getTeamInEvent(teamId, eventId)
+            getPlayer(playerId)
+            teamRepository.getStintsInSeason(playerId, eventId).checkCanJoin(teamId, eventId)
+            teamRepository.insertPlayerTeamLink(teamId, eventId, playerId)
+            getTeamWithPlayers(teamId, eventId)
+        }
 
     override fun removePlayerFromTeam(
         playerId: PlayerId,
         teamId: TeamId,
         eventId: EventId,
-    ): TeamWithPlayers {
-        logger.debug("Removing player '$playerId' from team '$teamId'...")
-        getTeamInEvent(teamId, eventId)
-        getPlayer(playerId)
-        val removed =
-            teamRepository.endPlayerTeamLink(teamId, eventId, playerId) { captainId ->
-                if (captainId == playerId) {
-                    throw ConflictException(
-                        "Player '${playerId.value}' is this team's captain. Make another player captain first.",
-                        reason = "CAPTAIN_REQUIRES_REPLACEMENT",
-                    )
-                }
+    ): TeamWithPlayers =
+        synchronized(rosterWrites) {
+            logger.debug("Removing player '$playerId' from team '$teamId'...")
+            getTeamInEvent(teamId, eventId)
+            getPlayer(playerId)
+            if (teamRepository.getCaptainId(teamId, eventId) == playerId) {
+                throw ConflictException(
+                    "Player '${playerId.value}' is this team's captain. Make another player captain first.",
+                    reason = "CAPTAIN_REQUIRES_REPLACEMENT",
+                )
             }
-        if (!removed) throw notOnRoster(playerId, eventId)
-        return getTeamWithPlayers(teamId, eventId)
-    }
+            if (!teamRepository.endPlayerTeamLink(teamId, eventId, playerId)) throw notOnRoster(playerId, eventId)
+            getTeamWithPlayers(teamId, eventId)
+        }
 
     override fun setCaptain(
         playerId: PlayerId,
         teamId: TeamId,
         eventId: EventId,
-    ): TeamWithPlayers {
-        logger.debug("Making player '$playerId' captain of team '$teamId'...")
-        getTeamInEvent(teamId, eventId)
-        getPlayer(playerId)
-        if (!teamRepository.setCaptain(teamId, eventId, playerId)) throw notOnRoster(playerId, eventId)
-        return getTeamWithPlayers(teamId, eventId)
-    }
+    ): TeamWithPlayers =
+        synchronized(rosterWrites) {
+            logger.debug("Making player '$playerId' captain of team '$teamId'...")
+            getTeamInEvent(teamId, eventId)
+            if (playerRepository.getRoster(teamId, eventId).none { it.id == playerId }) {
+                throw notOnRoster(playerId, eventId)
+            }
+            if (teamRepository.getCaptainId(teamId, eventId) != playerId) {
+                teamRepository.setCaptain(teamId, eventId, playerId)
+            }
+            getTeamWithPlayers(teamId, eventId)
+        }
 
     override fun createTeam(team: NewTeam): Team {
         logger.debug("Creating new team...")
